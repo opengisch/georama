@@ -34,6 +34,7 @@ class WmsLayerSerializer(NestedUpdateMixin, serializers.ModelSerializer):
         fields = [
             "id",
             "public",
+            "queryable",
             "datasource",
             "extent_wgs84",
             "is_queryable",
