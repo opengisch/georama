@@ -689,6 +689,16 @@ class JobViewSet(OgcApiExceptionMixin, GeoramaObjPermViewSetReadOnly):
         breadcrumbs[0].view_name = reverse("processes:api-landing")
         return breadcrumbs
 
+    async def _prepare_many_context(self) -> dict:
+        context = await super()._prepare_many_context()
+        context["poll_interval"] = Config().job_poll_interval
+        return context
+
+    async def _prepare_single_context(self):
+        context = await super()._prepare_single_context()
+        context["poll_interval"] = Config().job_poll_interval
+        return context
+
     async def public_or_object_permission(self, queryset):
         # jobs are neither public nor have object permissions, they belong to their issuer
         if self.request.user.is_superuser:

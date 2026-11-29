@@ -15,6 +15,11 @@ class Config:
         return timedelta(seconds=settings.PROCESSES_JOB_EXPIRE)
 
     @property
+    def job_poll_interval(self) -> int:
+        """Interval in seconds."""
+        return settings.PROCESSES_JOB_POLL_INTERVAL
+
+    @property
     def output_dir(self) -> Path:
         return Path(settings.PROCESSES_OUTPUT_DIR)
 

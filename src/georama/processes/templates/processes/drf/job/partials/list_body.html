@@ -2,7 +2,7 @@
 {% load static i18n %}
 {% block list_item_pills %}
     <div class="align-content-bottom">
-        {% include 'processes/drf/job/includes/pills/status.html' with job=item %}
+        {% include 'processes/drf/job/includes/pills/state.html' with job=item poll=poll_interval %}
     </div>
 {% endblock %}
 

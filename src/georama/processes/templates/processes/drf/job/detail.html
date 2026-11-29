@@ -2,8 +2,16 @@
 {% load static i18n %}
 
 {% block detail_content %}
+{# while the job runs, the page fetches itself and swaps this block, a finished job stops it #}
+<div id="job-state"
+     {% if not object.is_finished %}
+     hx-get="{{ request.path }}"
+     hx-trigger="every {{ poll_interval }}s"
+     hx-select="#job-state"
+     hx-swap="outerHTML"
+     {% endif %}>
 <h1> {{ object.title }}</h1>
-{% include 'processes/drf/job/includes/pills/status.html' with job=object %}
+{% include 'processes/drf/job/includes/pills/state.html' with job=object %}
 <p> {{ object.message|default_if_none:'' }}</p>
 
 <table class="table table-striped">
@@ -68,5 +76,6 @@
     </tbody>
 </table>
 {% endif %}
+</div>
 
 {% endblock %}

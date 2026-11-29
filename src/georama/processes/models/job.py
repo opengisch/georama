@@ -86,6 +86,7 @@ class Job(models.Model):
         else:
             self.status = self.STATUS_CODE_BY_QSL_STATUS[job_state.status].value
             self.message = job_state.message
+            self.progress = job_state.progress
             if job_state.result is not None:
                 process_result = JsonParser().from_bytes(job_state.result.data, ProcessResult)
                 self.job_result = DictEncoder().encode(process_result)
