@@ -12,6 +12,16 @@ from qgis_server_light.interface.common import Crs
 from qgis_server_light.interface.dispatcher.common import Status
 from qgis_server_light.interface.job.common.input import QslJobLayer
 from qgis_server_light.interface.job.common.output import JobResult
+from qgis_server_light.interface.job.process.description import (
+    QSL_LAYER_FORMAT,
+    InputDescription,
+    OutputDescription,
+    ProcessDescription,
+    ProcessDescriptions,
+    QslLayerKind,
+    QslLayerMarker,
+    Schema,
+)
 
 from georama.core.factories import (
     AdminUserFactory,
@@ -22,12 +32,19 @@ from georama.core.factories import (
 from georama.features.factories import FeatureLayerFactory
 from georama.features.factories import MetadataFactory as FeatureLayerMetadataFactory
 from georama.features.models.feature_layer import FeatureLayerUserObjectPermission
-from georama.integration.factories import FieldFactory, ProjectFactory, VectorFactory
+from georama.integration.factories import (
+    FieldFactory,
+    ProjectFactory,
+    RasterFactory,
+    VectorFactory,
+)
 from georama.maps.apps import qsl_redis_queue
 from georama.maps.factories import MetadataFactory as MapsWmsLayerMetadataFactory
 from georama.maps.factories import WmsLayerFactory
 from georama.maps.maps_config import Config
 from georama.maps.models.wms_layer import WmsLayerUserObjectPermission
+from georama.processes.apps import qsl_redis_state_queue
+from georama.processes.models import Process, ProcessInput
 from georama.webgis.factories import MetadataFactory as WebGisMetadataFactory
 from georama.webgis.factories import ThemeFactory
 from georama.webgis.factories import WmsLayerFactory as WebGisWmsLayerFactory
@@ -570,3 +587,246 @@ def qsl_job_layer():
     yield QslJobLayer(
         id="layer", name="layer", source="{}", remote=True, folder_name="", driver="wms"
     )
+
+
+@pytest.fixture
+def state_queue(monkeypatch):
+    """Replaces the state queue of the process-workers. The test sets what the workers
+    serve via `state_queue.process_descriptions` and the state the job is read back with
+    via `state_queue.job_state`, the submitted jobs are collected in `state_queue.submitted`.
+    """
+
+    class StateQueue:
+        process_descriptions = ProcessDescriptions()
+        job_state = None
+
+        def __init__(self):
+            # each as (job id, job parameter, execution mode)
+            self.submitted = []
+
+    queue = StateQueue()
+
+    async def process_descriptions():
+        return queue.process_descriptions
+
+    async def submit(job_id, job_parameter, execution_mode):
+        queue.submitted.append((job_id, job_parameter, execution_mode))
+
+    async def state(job_id):
+        return queue.job_state
+
+    async def wait(job_id, to):
+        return queue.job_state
+
+    monkeypatch.setattr(qsl_redis_state_queue, "process_descriptions", process_descriptions)
+    monkeypatch.setattr(qsl_redis_state_queue, "submit", submit)
+    monkeypatch.setattr(qsl_redis_state_queue, "state", state)
+    monkeypatch.setattr(qsl_redis_state_queue, "wait", wait)
+    yield queue
+
+
+@pytest.fixture
+def process_output_dir(settings, tmp_path):
+    """The dir the process-workers write the files of the jobs to."""
+    settings.PROCESSES_OUTPUT_DIR = str(tmp_path)
+    yield tmp_path
+
+
+@pytest.fixture
+def buffer_process_description():
+    """`native:buffer` as a process-worker describes it, with fewer inputs."""
+    yield ProcessDescription(
+        id="native:buffer",
+        title="Buffer",
+        inputs=[
+            InputDescription(
+                id="INPUT",
+                title="Input layer",
+                schema=Schema(
+                    type="string",
+                    format=QSL_LAYER_FORMAT,
+                    x_qsl_layer=QslLayerMarker(
+                        kinds=[QslLayerKind.VECTOR],
+                        geometry_types=["Point", "Line", "Polygon"],
+                        source="QgsProcessingParameterFeatureSource",
+                    ),
+                ),
+            ),
+            InputDescription(id="DISTANCE", title="Distance", schema=Schema(type="number")),
+            InputDescription(
+                id="SEGMENTS",
+                title="Segments",
+                schema=Schema(type="integer", minimum=1, default=5),
+            ),
+            InputDescription(
+                id="END_CAP_STYLE",
+                title="End cap style",
+                schema=Schema(
+                    type="integer",
+                    default=0,
+                    one_of=[
+                        Schema(const=0, title="Round"),
+                        Schema(const=1, title="Flat"),
+                        Schema(const=2, title="Square"),
+                    ],
+                ),
+            ),
+            InputDescription(
+                id="DISSOLVE", title="Dissolve result", schema=Schema(type="boolean", default=False)
+            ),
+        ],
+        outputs=[
+            OutputDescription(
+                id="OUTPUT",
+                title="Buffered",
+                schema=Schema(
+                    one_of=[
+                        Schema(type="string", content_media_type="application/geo+json"),
+                        Schema(type="string", content_media_type="application/geopackage+sqlite3"),
+                    ]
+                ),
+            )
+        ],
+    )
+
+
+@pytest.fixture
+def merge_process_description():
+    """`native:mergevectorlayers` as a process-worker describes it, a multiple layer input."""
+    yield ProcessDescription(
+        id="native:mergevectorlayers",
+        title="Merge vector layers",
+        inputs=[
+            InputDescription(
+                id="LAYERS",
+                title="Input layers",
+                schema=Schema(
+                    type="string",
+                    format=QSL_LAYER_FORMAT,
+                    x_qsl_layer=QslLayerMarker(
+                        kinds=[QslLayerKind.VECTOR],
+                        geometry_types=["Point", "Line", "Polygon", "Null"],
+                        source="QgsProcessingParameterMultipleLayers",
+                    ),
+                ),
+                max_occurs="unbounded",
+            ),
+        ],
+        outputs=[
+            OutputDescription(
+                id="OUTPUT",
+                title="Merged",
+                schema=Schema(
+                    one_of=[Schema(type="string", content_media_type="application/geo+json")]
+                ),
+            )
+        ],
+    )
+
+
+@pytest.fixture
+def export_layers_information_process_description():
+    """`native:exportlayersinformation` as a process-worker describes it, a multiple layer
+    input of vector and raster layers.
+    """
+    yield ProcessDescription(
+        id="native:exportlayersinformation",
+        title="Export layer(s) information",
+        inputs=[
+            InputDescription(
+                id="LAYERS",
+                title="Input layer(s)",
+                schema=Schema(
+                    type="string",
+                    format=QSL_LAYER_FORMAT,
+                    x_qsl_layer=QslLayerMarker(
+                        kinds=[QslLayerKind.VECTOR, QslLayerKind.RASTER],
+                        geometry_types=["Point", "Line", "Polygon", "Null"],
+                        source="QgsProcessingParameterMultipleLayers",
+                    ),
+                ),
+                max_occurs="unbounded",
+            ),
+        ],
+        outputs=[
+            OutputDescription(
+                id="OUTPUT",
+                title="Output",
+                schema=Schema(
+                    one_of=[Schema(type="string", content_media_type="application/geo+json")]
+                ),
+            )
+        ],
+    )
+
+
+@pytest.fixture
+def buffer_process():
+    process = Process.objects.create(algorithm_id="native:buffer", public=True)
+    yield process
+    process.delete()
+
+
+@pytest.fixture
+def rivers_process_input(project_global_organisation):
+    datasource = VectorFactory.create(
+        project=project_global_organisation,
+        name="rivers",
+        geometry_type_simple="Line",
+        geometry_type_wkb="LineString",
+        driver="ogr",
+        source={"ogr": {"path": "rivers.gpkg"}},
+        fields=[],
+    )
+    process_input = ProcessInput.objects.create(datasource=datasource, public=True)
+    yield process_input
+    process_input.delete()
+    datasource.delete()
+
+
+@pytest.fixture
+def places_process_input(project_global_organisation):
+    datasource = VectorFactory.create(
+        project=project_global_organisation,
+        name="places",
+        geometry_type_simple="Point",
+        geometry_type_wkb="Point",
+        driver="ogr",
+        source={"ogr": {"path": "places.gpkg"}},
+        fields=[],
+    )
+    process_input = ProcessInput.objects.create(datasource=datasource, public=True)
+    yield process_input
+    process_input.delete()
+    datasource.delete()
+
+
+@pytest.fixture
+def lakes_process_input_non_public(project_global_organisation):
+    datasource = VectorFactory.create(
+        project=project_global_organisation,
+        name="lakes",
+        geometry_type_simple="Polygon",
+        geometry_type_wkb="Polygon",
+        driver="ogr",
+        source={"ogr": {"path": "lakes.gpkg"}},
+        fields=[],
+    )
+    process_input = ProcessInput.objects.create(datasource=datasource, public=False)
+    yield process_input
+    process_input.delete()
+    datasource.delete()
+
+
+@pytest.fixture
+def dem_process_input(project_global_organisation):
+    datasource = RasterFactory.create(
+        project=project_global_organisation,
+        name="dem",
+        driver="gdal",
+        source={"gdal": {"path": "dem.tif"}},
+    )
+    process_input = ProcessInput.objects.create(datasource=datasource, public=True)
+    yield process_input
+    process_input.delete()
+    datasource.delete()
