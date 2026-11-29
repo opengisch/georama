@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 from django.urls import reverse
 from django.utils.translation import gettext
 from qgis_server_light.interface.job.process import description as qsl
@@ -15,16 +17,20 @@ from georama.processes.interface.ogc_api.processes.part1.v_100.main import (
 )
 from georama.processes.mappers.layer_inputs import LayerInputMapper
 from georama.processes.models.process import Process
+from georama.processes.models.process_input import ProcessInput
 
 
 class ProcessDescriptionMapper(LayerInputMapper):
     """Maps a published process and the QSL description of its algorithm to the process
     description Georama shows its clients. A layer input gets the process inputs which fit
-    its marker as `oneOf`.
+    its marker as `oneOf`. A link carries the absolute URL, the client follows it as is.
     """
 
-    @staticmethod
-    def map_process(process: Process) -> ProcessBase:
+    def __init__(self, absolute_uri: Callable[[str], str], process_inputs: list[ProcessInput]):
+        super().__init__(process_inputs)
+        self.absolute_uri = absolute_uri
+
+    def map_process(self, process: Process) -> ProcessBase:
         return ProcessBase(
             id=process.algorithm_id,
             description=process.description,
@@ -36,19 +42,17 @@ class ProcessDescriptionMapper(LayerInputMapper):
                 Link(
                     type="application/json",
                     rel="self",
-                    href=reverse(
-                        f"{central_app_label}:process-detail",
-                        kwargs={"pk": process.pk},
+                    href=self.absolute_uri(
+                        reverse(f"{central_app_label}:process-detail", kwargs={"pk": process.pk})
                     ),
                     href_lang="en",
-                    title=gettext("Process execution"),
+                    title=gettext("Process description"),
                 ),
                 Link(
                     type="application/json",
                     rel="execution",
-                    href=reverse(
-                        f"{central_app_label}:process-execution",
-                        kwargs={"pk": process.pk},
+                    href=self.absolute_uri(
+                        reverse(f"{central_app_label}:process-execution", kwargs={"pk": process.pk})
                     ),
                     href_lang="en",
                     title=gettext("Process execution"),
@@ -101,7 +105,8 @@ class ProcessDescriptionMapper(LayerInputMapper):
             title=schema.title,
             minimum=schema.minimum,
             maximum=schema.maximum,
-            const=schema.const,
+            # Part 1 describes with the schema of OpenAPI 3.0, it knows no `const`
+            enum=None if schema.const is None else [schema.const],
             default=schema.default,
             one_of=None
             if schema.one_of is None

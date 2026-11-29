@@ -13,6 +13,7 @@ from georama.processes.interface.ogc_api.processes.part1.v_100.main import (
     OutputDescription,
     ProcessDetail,
     Results,
+    Schema,
 )
 
 
@@ -56,9 +57,10 @@ class SchemaSerializer(OgcApiSerializer):
     type = serializers.CharField(required=False)
     format = serializers.CharField(required=False)
     title = serializers.CharField(required=False)
+    description = serializers.CharField(required=False)
     minimum = serializers.JSONField(required=False)
     maximum = serializers.JSONField(required=False)
-    const = serializers.JSONField(required=False)
+    enum = serializers.ListField(required=False)
     default = serializers.JSONField(required=False)
 
     def get_fields(self) -> dict:
@@ -147,6 +149,7 @@ class ExceptionDocumentSerializer(OgcApiSerializer):
     status = serializers.IntegerField(required=False)
     detail = serializers.CharField(required=False)
     instance = serializers.CharField(required=False)
+    errors = serializers.JSONField(required=False)
 
 
 class ExecuteInputsSerializer(serializers.Serializer):
@@ -178,8 +181,9 @@ class ExecuteInputsSerializer(serializers.Serializer):
         if schema.default is not None:
             kwargs["initial"] = schema.default
         if schema.one_of is not None:
-            # pairs and no dict, a dict would only offer its keys as titles
-            choices = [(option.const, option.title) for option in schema.one_of]
+            # pairs and no dict, a dict would only offer its keys as titles. Each option
+            # carries its value as enum of one, so the title stays next to it
+            choices = [(option.enum[0], self.choice_text(option)) for option in schema.one_of]
             if input_description.multiple:
                 return serializers.MultipleChoiceField(
                     choices=choices, allow_empty=not input_description.required, **kwargs
@@ -192,6 +196,13 @@ class ExecuteInputsSerializer(serializers.Serializer):
         if schema.maximum is not None:
             kwargs["max_value"] = schema.maximum
         return self.field_class_by_schema_type[schema.type](**kwargs)
+
+    @staticmethod
+    def choice_text(option: Schema) -> str:
+        # a dropdown shows no tooltip, so the description goes right into the text
+        if option.description is None:
+            return option.title
+        return f"{option.title} – {option.description}"
 
 
 class ExecuteFormatSerializer(serializers.Serializer):

@@ -24,7 +24,11 @@ class LayerInputMapper:
 
     def map_layer_marker(self, layer_marker: QslLayerMarker) -> list[Schema]:
         return [
-            Schema(const=process_input.identifier, title=process_input.title)
+            Schema(
+                enum=[process_input.identifier],
+                title=process_input.qualified_title,
+                description=process_input.description,
+            )
             for process_input in self.fitting_process_inputs(layer_marker)
         ]
 

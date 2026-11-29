@@ -33,9 +33,10 @@ class Schema:
     type: str | None = field(default=None)
     format: str | None = field(default=None)
     title: str | None = field(default=None)
+    description: str | None = field(default=None)
     minimum: int | float | None = field(default=None)
     maximum: int | float | None = field(default=None)
-    const: bool | int | float | str | None = field(default=None)
+    enum: list[bool | int | float | str] | None = field(default=None)
     default: bool | int | float | str | None = field(default=None)
     one_of: list["Schema"] | None = field(default=None)
     content_media_type: str | None = field(default=None)
@@ -151,6 +152,10 @@ class Jobs(Base):
 
 
 class ExceptionType(StrEnum):
+    # RFC 9457, the problem is told by the HTTP status alone, Part 1 has no own type for it
+    ABOUT_BLANK = "about:blank"
+    NO_SUCH_PROCESS = "http://www.opengis.net/def/exceptions/ogcapi-processes-1/1.0/no-such-process"
+    NO_SUCH_JOB = "http://www.opengis.net/def/exceptions/ogcapi-processes-1/1.0/no-such-job"
     RESULT_NOT_READY = (
         "http://www.opengis.net/def/exceptions/ogcapi-processes-1/1.0/result-not-ready"
     )
@@ -166,3 +171,4 @@ class ExceptionDocument:
     status: int | None = field(default=None)
     detail: str | None = field(default=None)
     instance: str | None = field(default=None)
+    errors: dict | None = field(default=None)

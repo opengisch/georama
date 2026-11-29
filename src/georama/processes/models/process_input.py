@@ -2,6 +2,7 @@ import uuid
 
 from django.db import models
 from django.urls import reverse
+from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from guardian.managers import GroupObjectPermissionManager, UserObjectPermissionManager
 from guardian.models import GroupObjectPermissionBase, UserObjectPermissionBase
@@ -74,6 +75,17 @@ class ProcessInput(models.Model):
     @property
     def title(self) -> str:
         return self.datasource.name
+
+    @property
+    def qualified_title(self) -> str:
+        # layers of the same name from different projects are told apart by their project
+        return f"{self.title} ({self.datasource.project.name})"
+
+    @property
+    def description(self) -> str:
+        if self.datasource.type == self.DATASOURCE_TYPE_BY_LAYER_KIND[QslLayerKind.VECTOR]:
+            return gettext("Vector layer, %s") % self.datasource.vector.geometry_type_simple
+        return gettext("Raster layer")
 
     def to_qsl_job_layer(self) -> QslJobLayer:
         return self.datasource.to_qsl_job_layer(identifier=self.identifier, name=self.title)

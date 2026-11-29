@@ -606,6 +606,10 @@ class Base(Configuration):
     # the dir the process-workers write the job outputs to (QSL_PROCESS_OUTPUT_DIR), shared
     # with Georama so it can serve the files
     PROCESSES_OUTPUT_DIR = values.Value("/io/process_output", environ_prefix=GEORAMA_ENV_PREFIX)
+    # the description on the landing page of the OGC API Processes
+    PROCESSES_LANDING_DESCRIPTION = values.Value(
+        "QGIS processing algorithms published by Georama", environ_prefix=GEORAMA_ENV_PREFIX
+    )
 
     # The name which identifies the OGC server of Georama for the webgis app
     # it's the name which will be used in the themes.json response for GeoGirafe

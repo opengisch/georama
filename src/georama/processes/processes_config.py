@@ -17,3 +17,7 @@ class Config:
     @property
     def output_dir(self) -> Path:
         return Path(settings.PROCESSES_OUTPUT_DIR)
+
+    @property
+    def landing_description(self) -> str:
+        return settings.PROCESSES_LANDING_DESCRIPTION

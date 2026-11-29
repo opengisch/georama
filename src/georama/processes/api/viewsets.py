@@ -3,11 +3,12 @@ from operator import attrgetter
 from adrf.mixins import get_data
 from asgiref.sync import sync_to_async
 from django.contrib.auth import get_user_model
-from django.http import FileResponse
+from django.http import FileResponse, Http404
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema
 from qgis_server_light.interface.job.common.input import ExecutionMode
@@ -30,6 +31,7 @@ from georama.core.common.menu import ActionType, Breadcrumb, BreadcrumbAction
 from georama.core.common.request import GeoramaDrfRequest
 from georama.integration.models import Datasource
 from georama.processes.adapter import qsl
+from georama.processes.api.exceptions import OgcApiException
 from georama.processes.api.serializers import (
     JobSerializer,
     NonPublishedProcessSerializer,
@@ -86,7 +88,7 @@ class LandingView(APIView):
             ],
             "object": Landing(
                 title="Georama OGC API Processes",
-                description="...",
+                description=Config().landing_description,
                 links=[
                     Link(
                         type="application/json",
@@ -167,7 +169,9 @@ class ProcessDescriptionMixin:
         process = await super().aget_object()
         process.process_description = await qsl.process_description(process.algorithm_id)
         if process.served:
-            process_description_mapper = ProcessDescriptionMapper(await self.aprocess_inputs())
+            process_description_mapper = ProcessDescriptionMapper(
+                self.request.build_absolute_uri, await self.aprocess_inputs()
+            )
             process.process_detail = process_description_mapper.map_process_detail(process)
         return process
 
@@ -337,7 +341,51 @@ class ManageProcessViewSet(ProcessWarningMixin, GeoramaManagerWithPermissionsVie
         return await self.get_apaginated_response(await get_data(serializer))
 
 
-class ProcessViewSet(ProcessInputDescriptionMixin, GeoramaObjPermViewSetReadOnly):
+class OgcApiExceptionMixin:
+    """Answers the errors of the OGC API with its exception document. The HTML pages keep
+    the error pages the rest of Georama shows.
+    """
+
+    no_such_object_type: ExceptionType
+    no_such_object_title: str
+
+    async def aget_object(self):
+        try:
+            return await super().aget_object()
+        except Http404 as error:
+            raise OgcApiException(
+                ExceptionDocument(
+                    type=self.no_such_object_type,
+                    title=self.no_such_object_title,
+                    status=status.HTTP_404_NOT_FOUND,
+                    detail=str(error) or None,
+                )
+            ) from error
+
+    def handle_exception(self, exc):
+        if isinstance(exc, OgcApiException) and self.request.accepted_renderer.format != "html":
+            exception_document = exc.exception_document
+            return Response(
+                ExceptionDocumentSerializer(exception_document).data,
+                status=exception_document.status,
+            )
+        return super().handle_exception(exc)
+
+    @staticmethod
+    def job_results_failed(job: Job) -> OgcApiException:
+        return OgcApiException(
+            ExceptionDocument(
+                type=ExceptionType.JOB_RESULTS_FAILED,
+                title=_("The job did not succeed, it has no results."),
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=job.message,
+            )
+        )
+
+
+class ProcessViewSet(
+    OgcApiExceptionMixin, ProcessInputDescriptionMixin, GeoramaObjPermViewSetReadOnly
+):
     queryset = Process.objects.all()
     serializer_class = ProcessSerializer
     required_obj_perms = [
@@ -355,6 +403,8 @@ class ProcessViewSet(ProcessInputDescriptionMixin, GeoramaObjPermViewSetReadOnly
     list_body_partial_template_name: str = "processes/drf/process/partials/list_body.html"
     show_template_name = "processes/drf/process/detail.html"
     execute_template_name = "processes/drf/process/execution.html"
+    no_such_object_type = ExceptionType.NO_SUCH_PROCESS
+    no_such_object_title = gettext_lazy("The process does not exist.")
 
     async def get_breadcrumbs(self):
         breadcrumbs = await super().get_breadcrumbs()
@@ -371,8 +421,10 @@ class ProcessViewSet(ProcessInputDescriptionMixin, GeoramaObjPermViewSetReadOnly
 
         queryset = await self.afilter_queryset(self.get_queryset())
         page = await self.apaginate_queryset(queryset)
+        # the list shows no inputs, so no process inputs are offered
+        process_description_mapper = ProcessDescriptionMapper(request.build_absolute_uri, [])
         processes = [
-            ProcessDescriptionMapper.map_process(process)
+            process_description_mapper.map_process(process)
             for process in await self.aprepare_page(page if page is not None else queryset)
         ]
 
@@ -432,7 +484,15 @@ class ProcessViewSet(ProcessInputDescriptionMixin, GeoramaObjPermViewSetReadOnly
             if is_html:
                 context["serializer"] = serializer
                 return Response(context, template_name=self.execute_template_name, status=400)
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+            raise OgcApiException(
+                ExceptionDocument(
+                    type=ExceptionType.ABOUT_BLANK,
+                    title="Bad Request",
+                    status=status.HTTP_400_BAD_REQUEST,
+                    detail=_("The execute request is invalid."),
+                    errors=serializer.errors,
+                )
+            )
 
         execute_mapper = ExecuteMapper(await self.aprocess_inputs())
         job_parameter = await execute_mapper.amap_execute(
@@ -467,10 +527,7 @@ class ProcessViewSet(ProcessInputDescriptionMixin, GeoramaObjPermViewSetReadOnly
                 ResultsSerializer(job_mapper.map_results(job)).data, status=status.HTTP_200_OK
             )
         if job.status == StatusCode.FAILED:
-            return Response(
-                StatusInfoSerializer(job_mapper.map_status_info(job)).data,
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+            raise self.job_results_failed(job)
         # the job did not finish in time, the client continues as if it asked for async
         return self.job_status_response(request, job)
 
@@ -609,7 +666,7 @@ class ManageJobViewSet(GeoramaManagerViewSet):
         return breadcrumbs
 
 
-class JobViewSet(GeoramaObjPermViewSetReadOnly):
+class JobViewSet(OgcApiExceptionMixin, GeoramaObjPermViewSetReadOnly):
     queryset = Job.objects.all()
     serializer_class = JobSerializer
     required_obj_perms = []
@@ -624,6 +681,8 @@ class JobViewSet(GeoramaObjPermViewSetReadOnly):
 
     list_body_partial_template_name: str = "processes/drf/job/partials/list_body.html"
     show_template_name: str = "processes/drf/job/detail.html"
+    no_such_object_type = ExceptionType.NO_SUCH_JOB
+    no_such_object_title = gettext_lazy("The job does not exist.")
 
     async def get_breadcrumbs(self):
         breadcrumbs = await super().get_breadcrumbs()
@@ -720,17 +779,14 @@ class JobViewSet(GeoramaObjPermViewSetReadOnly):
                 ResultsSerializer(JobMapper(request.build_absolute_uri).map_results(job)).data
             )
         if job.status in (StatusCode.FAILED, StatusCode.DISMISSED):
-            return self.exception_response(
-                ExceptionType.JOB_RESULTS_FAILED,
-                _("The job did not succeed, it has no results."),
-                job.message,
-                status.HTTP_500_INTERNAL_SERVER_ERROR,
+            raise self.job_results_failed(job)
+        raise OgcApiException(
+            ExceptionDocument(
+                type=ExceptionType.RESULT_NOT_READY,
+                title=_("The job is not finished yet."),
+                status=status.HTTP_404_NOT_FOUND,
+                detail=job.message,
             )
-        return self.exception_response(
-            ExceptionType.RESULT_NOT_READY,
-            _("The job is not finished yet."),
-            job.message,
-            status.HTTP_404_NOT_FOUND,
         )
 
     @action(
@@ -752,17 +808,4 @@ class JobViewSet(GeoramaObjPermViewSetReadOnly):
             as_attachment=True,
             filename=path.name,
             content_type=reference.type,
-        )
-
-    @staticmethod
-    def exception_response(
-        exception_type: ExceptionType, title: str, detail: str | None, status_code: int
-    ) -> Response:
-        return Response(
-            ExceptionDocumentSerializer(
-                ExceptionDocument(
-                    type=exception_type, title=title, status=status_code, detail=detail
-                )
-            ).data,
-            status=status_code,
         )
