@@ -383,8 +383,62 @@ class OgcApiExceptionMixin:
         )
 
 
+class OgcApiListMixin:
+    """Answers the list of the OGC API with the objects of the current page and the links
+    to page through them. The HTML pages keep the list the rest of Georama shows.
+    """
+
+    list_title: str
+
+    async def alist(self, request: GeoramaDrfRequest, *args, **kwargs):
+        if request.accepted_renderer.format == "html":
+            return await super().alist(request, *args, **kwargs)
+
+        queryset = await self.afilter_queryset(self.get_queryset())
+        page = await self.apaginate_queryset(queryset)
+        objects = await self.aprepare_page(page if page is not None else queryset)
+        return Response(self.list_data(objects, self.page_links(request, page)))
+
+    def list_data(self, objects: list, links: list[Link]) -> dict:
+        raise NotImplementedError
+
+    def page_links(self, request: GeoramaDrfRequest, page) -> list[Link]:
+        links = [
+            Link(
+                rel="self",
+                title=f"{self.list_title} (current page)",
+                href=request.build_absolute_uri(),
+                type="application/json",
+            )
+        ]
+        paginator = self.paginator
+        if page is not None and paginator is not None:
+            if next_link := paginator.get_next_link():
+                links.append(
+                    Link(
+                        rel="next",
+                        title=f"{self.list_title} (next page)",
+                        href=next_link,
+                        type="application/json",
+                    )
+                )
+            if previous_link := paginator.get_previous_link():
+                links.append(
+                    Link(
+                        rel="prev",
+                        title=f"{self.list_title} (previous page)",
+                        href=previous_link,
+                        type="application/json",
+                    )
+                )
+        return links
+
+
 class ProcessViewSet(
-    OgcApiExceptionMixin, ProcessInputDescriptionMixin, GeoramaObjPermViewSetReadOnly
+    OgcApiExceptionMixin,
+    OgcApiListMixin,
+    ProcessInputDescriptionMixin,
+    GeoramaObjPermViewSetReadOnly,
 ):
     queryset = Process.objects.all()
     serializer_class = ProcessSerializer
@@ -404,6 +458,7 @@ class ProcessViewSet(
     show_template_name = "processes/drf/process/detail.html"
     execute_template_name = "processes/drf/process/execution.html"
     no_such_object_type = ExceptionType.NO_SUCH_PROCESS
+    list_title = "Processes"
     no_such_object_title = gettext_lazy("The process does not exist.")
 
     async def get_breadcrumbs(self):
@@ -415,49 +470,11 @@ class ProcessViewSet(
         queryset = await super().afilter_queryset(queryset)
         return queryset.filter(algorithm_id__in=await qsl.served_algorithm_ids())
 
-    async def alist(self, request: GeoramaDrfRequest, *args, **kwargs):
-        if request.accepted_renderer.format == "html":
-            return await super().alist(request, *args, **kwargs)
-
-        queryset = await self.afilter_queryset(self.get_queryset())
-        page = await self.apaginate_queryset(queryset)
+    def list_data(self, objects: list[Process], links: list[Link]) -> dict:
         # the list shows no inputs, so no process inputs are offered
-        process_description_mapper = ProcessDescriptionMapper(request.build_absolute_uri, [])
-        processes = [
-            process_description_mapper.map_process(process)
-            for process in await self.aprepare_page(page if page is not None else queryset)
-        ]
-
-        links = [
-            Link(
-                rel="self",
-                title="Processes (current page)",
-                href=request.build_absolute_uri(),
-                type="application/json",
-            )
-        ]
-        paginator = self.paginator
-        if page is not None and paginator is not None:
-            if next_link := paginator.get_next_link():
-                links.append(
-                    Link(
-                        rel="next",
-                        title="Processes (next page)",
-                        href=next_link,
-                        type="application/json",
-                    )
-                )
-            if previous_link := paginator.get_previous_link():
-                links.append(
-                    Link(
-                        rel="prev",
-                        title="Processes (previous page)",
-                        href=previous_link,
-                        type="application/json",
-                    )
-                )
-
-        return Response(ProcessesSerializer(Processes(processes=processes, links=links)).data)
+        process_description_mapper = ProcessDescriptionMapper(self.request.build_absolute_uri, [])
+        processes = [process_description_mapper.map_process(process) for process in objects]
+        return ProcessesSerializer(Processes(processes=processes, links=links)).data
 
     async def aretrieve(self, request: GeoramaDrfRequest, *args, **kwargs):
         if request.accepted_renderer.format == "html":
@@ -666,7 +683,7 @@ class ManageJobViewSet(GeoramaManagerViewSet):
         return breadcrumbs
 
 
-class JobViewSet(OgcApiExceptionMixin, GeoramaObjPermViewSetReadOnly):
+class JobViewSet(OgcApiExceptionMixin, OgcApiListMixin, GeoramaObjPermViewSetReadOnly):
     queryset = Job.objects.all()
     serializer_class = JobSerializer
     required_obj_perms = []
@@ -682,6 +699,7 @@ class JobViewSet(OgcApiExceptionMixin, GeoramaObjPermViewSetReadOnly):
     list_body_partial_template_name: str = "processes/drf/job/partials/list_body.html"
     show_template_name: str = "processes/drf/job/detail.html"
     no_such_object_type = ExceptionType.NO_SUCH_JOB
+    list_title = "Jobs"
     no_such_object_title = gettext_lazy("The job does not exist.")
 
     async def get_breadcrumbs(self):
@@ -726,47 +744,10 @@ class JobViewSet(OgcApiExceptionMixin, GeoramaObjPermViewSetReadOnly):
         job.apply_state(await qsl.job_state(str(job.id)))
         await job.asave()
 
-    async def alist(self, request: GeoramaDrfRequest, *args, **kwargs):
-        if request.accepted_renderer.format == "html":
-            return await super().alist(request, *args, **kwargs)
-
-        queryset = await self.afilter_queryset(self.get_queryset())
-        page = await self.apaginate_queryset(queryset)
-        job_mapper = JobMapper(request.build_absolute_uri)
-        jobs = [
-            job_mapper.map_status_info(job)
-            for job in await self.aprepare_page(page if page is not None else queryset)
-        ]
-
-        links = [
-            Link(
-                rel="self",
-                title="Jobs (current page)",
-                href=request.build_absolute_uri(),
-                type="application/json",
-            )
-        ]
-        paginator = self.paginator
-        if page is not None and paginator is not None:
-            if next_link := paginator.get_next_link():
-                links.append(
-                    Link(
-                        rel="next",
-                        title="Jobs (next page)",
-                        href=next_link,
-                        type="application/json",
-                    )
-                )
-            if previous_link := paginator.get_previous_link():
-                links.append(
-                    Link(
-                        rel="prev",
-                        title="Jobs (previous page)",
-                        href=previous_link,
-                        type="application/json",
-                    )
-                )
-        return Response(JobsSerializer(Jobs(jobs=jobs, links=links)).data)
+    def list_data(self, objects: list[Job], links: list[Link]) -> dict:
+        job_mapper = JobMapper(self.request.build_absolute_uri)
+        jobs = [job_mapper.map_status_info(job) for job in objects]
+        return JobsSerializer(Jobs(jobs=jobs, links=links)).data
 
     async def aretrieve(self, request: GeoramaDrfRequest, *args, **kwargs):
         if request.accepted_renderer.format == "html":

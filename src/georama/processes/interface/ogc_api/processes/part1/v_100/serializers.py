@@ -255,9 +255,8 @@ class ExecuteOutputsSerializer(serializers.Serializer):
 
     def to_internal_value(self, data):
         # the HTML page only posts the outputs it offers, a JSON client may name any
-        if html.is_html_input(data) or not isinstance(data, Mapping):
-            return super().to_internal_value(data)
-        if unknown_output_ids := set(data) - set(self.fields):
+        is_json_object = not html.is_html_input(data) and isinstance(data, Mapping)
+        if is_json_object and (unknown_output_ids := set(data) - set(self.fields)):
             raise serializers.ValidationError(
                 _("Unknown outputs: %s") % ", ".join(sorted(unknown_output_ids))
             )
