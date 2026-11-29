@@ -1,6 +1,5 @@
 import shutil
 import uuid
-from collections.abc import Callable
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
@@ -10,22 +9,11 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from qgis_server_light.interface.dispatcher.common import JobState, Status
-from qgis_server_light.interface.job.process.output import (
-    ProcessResult,
-    Reference,
-    ResultOutput,
-)
+from qgis_server_light.interface.job.process.output import ProcessResult, Reference
 from xsdata.formats.dataclass.parsers import DictDecoder, JsonParser
 from xsdata.formats.dataclass.serializers import DictEncoder
 
-from georama.processes.interface.ogc_api.processes.part1.v_100.main import (
-    Link,
-    StatusCode,
-    StatusInfo,
-)
-from georama.processes.interface.ogc_api.processes.part1.v_100.serializers import (
-    OgcApiDictEncoder,
-)
+from georama.processes.interface.ogc_api.processes.part1.v_100.main import StatusCode
 from georama.processes.managers.job import JobManager
 from georama.processes.processes_config import Config
 
@@ -50,7 +38,17 @@ class Job(models.Model):
     created_by = models.ForeignKey(User, on_delete=models.CASCADE)
     created_at = models.DateTimeField(auto_created=True)
     process = models.ForeignKey("Process", on_delete=models.CASCADE)
-    job_parameters = models.JSONField()
+    job_parameters = models.JSONField(
+        help_text=_("The execute request of the client, what the job was executed with."),
+    )
+    qsl_job_parameters = models.JSONField(
+        null=True,
+        blank=True,
+        help_text=_(
+            "The execute request as sent to QGIS-Server-Light, with the layers resolved and "
+            "their credentials redacted. Only for debugging."
+        ),
+    )
     job_result = models.JSONField(null=True)
     status = models.CharField(
         max_length=16,
@@ -107,20 +105,28 @@ class Job(models.Model):
     def output_url(self, output_id: str) -> str:
         return reverse("processes:job-output", kwargs={"pk": self.pk, "output_id": output_id})
 
-    def results(self, absolute_uri: Callable[[str], str]) -> dict:
-        # the results of OGC API - Processes are a map by output id, QSL ships a list
+    @property
+    def input_values(self) -> dict[str, list]:
+        # a process input is shown by the title it had when the job was executed
+        layer_titles = self.layer_titles
         return {
-            output.id: self.output_value(output, absolute_uri)
-            for output in self.process_result.outputs
+            input_id: [
+                layer_titles.get(value, value)
+                for value in (values if isinstance(values, list) else [values])
+            ]
+            for input_id, values in self.job_parameters["inputs"].items()
         }
 
-    def output_value(self, output: ResultOutput, absolute_uri: Callable[[str], str]):
-        if isinstance(output.value, Reference):
-            # the reference is relative to the output dir, the client gets the download url
-            return OgcApiDictEncoder().encode(
-                Link(href=absolute_uri(self.output_url(output.id)), type=output.value.type)
-            )
-        return output.value
+    @property
+    def layer_titles(self) -> dict[str, str]:
+        if self.qsl_job_parameters is None:
+            return {}
+        return {
+            value["id"]: value["name"]
+            for execute_input in self.qsl_job_parameters["inputs"]
+            for value in execute_input["value"]
+            if isinstance(value, dict)
+        }
 
     def reference(self, output_id: str) -> Reference | None:
         if self.status != StatusCode.SUCCESSFUL:
@@ -150,45 +156,3 @@ class Job(models.Model):
         if not path.is_relative_to(output_dir):
             return None
         return path
-
-    def status_info(self, absolute_uri: Callable[[str], str]) -> StatusInfo:
-        links = [
-            Link(
-                rel="self",
-                href=absolute_uri(reverse("processes:job-detail", kwargs={"pk": self.pk})),
-                type="application/json",
-                title="Job status",
-            )
-        ]
-        if self.status == StatusCode.SUCCESSFUL:
-            links.append(
-                Link(
-                    rel="http://www.opengis.net/def/rel/ogc/1.0/results",
-                    href=absolute_uri(self.results_url),
-                    type="application/json",
-                    title="Job results",
-                )
-            )
-            # the files can be downloaded right from the status, without the results first
-            links.extend(
-                Link(
-                    rel="enclosure",
-                    href=absolute_uri(self.output_url(output.id)),
-                    type=output.value.type,
-                    title=output.id,
-                )
-                for output in self.process_result.outputs
-                if isinstance(output.value, Reference)
-            )
-        return StatusInfo(
-            type="process",
-            job_id=str(self.pk),
-            process_id=self.process.algorithm_id,
-            status=StatusCode(self.status),
-            message=self.message,
-            progress=self.progress,
-            created=self.created_at,
-            finished=self.finished,
-            updated=self.updated,
-            links=links,
-        )

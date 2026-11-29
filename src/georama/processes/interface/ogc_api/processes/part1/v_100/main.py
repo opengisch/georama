@@ -2,11 +2,6 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 
-from qgis_server_light.interface.job.process.description import (
-    InputDescription,
-    OutputDescription,
-)
-
 
 @dataclass
 class Link:
@@ -14,7 +9,7 @@ class Link:
     type: str | None = field(default=None)
     rel: str | None = field(default=None)
     title: str | None = field(default=None)
-    href_lang: str | None = field(default=None, metadata={"name": "hreflang"})
+    href_lang: str | None = field(default=None)
 
 
 @dataclass
@@ -33,25 +28,88 @@ class TransmissionMode(StrEnum):
     REFERENCE = "reference"
 
 
+@dataclass(kw_only=True)
+class Schema:
+    type: str | None = field(default=None)
+    format: str | None = field(default=None)
+    title: str | None = field(default=None)
+    minimum: int | float | None = field(default=None)
+    maximum: int | float | None = field(default=None)
+    const: bool | int | float | str | None = field(default=None)
+    default: bool | int | float | str | None = field(default=None)
+    one_of: list["Schema"] | None = field(default=None)
+    content_media_type: str | None = field(default=None)
+
+
+@dataclass(kw_only=True)
+class InputDescription:
+    title: str = field()
+    description: str | None = field(default=None)
+    schema: Schema = field()
+    min_occurs: int = field(default=1)
+    max_occurs: int | str = field(default=1)
+
+    @property
+    def required(self) -> bool:
+        return self.min_occurs > 0 and self.schema.default is None
+
+    @property
+    def multiple(self) -> bool:
+        return self.max_occurs != 1
+
+
+@dataclass(kw_only=True)
+class OutputDescription:
+    title: str = field()
+    schema: Schema = field()
+
+    @property
+    def media_types(self) -> list[str]:
+        if self.schema.one_of is None:
+            return []
+        return [schema.content_media_type for schema in self.schema.one_of]
+
+
 @dataclass
 class ProcessBase(Base):
     description: str | None = field()
     id: str = field()
-    job_control_options: list[JobControlOptions] = field(metadata={"name": "jobControlOptions"})
-    output_transmission: list[TransmissionMode] = field(metadata={"name": "outputTransmission"})
+    job_control_options: list[JobControlOptions] = field()
+    output_transmission: list[TransmissionMode] = field()
     title: str = field()
     version: str = field()
 
 
 @dataclass
 class ProcessDetail(ProcessBase):
-    inputs: list[InputDescription] = field()
-    outputs: list[OutputDescription] = field()
+    inputs: dict[str, InputDescription] = field()
+    outputs: dict[str, OutputDescription] = field()
 
 
 @dataclass
 class Processes(Base):
     processes: list[ProcessBase] = field()
+
+
+@dataclass
+class Format:
+    media_type: str = field()
+
+
+@dataclass
+class ExecuteOutput:
+    format: Format = field()
+
+
+@dataclass
+class Execute:
+    inputs: dict[str, list | bool | int | float | str] = field(default_factory=dict)
+    outputs: dict[str, ExecuteOutput] = field(default_factory=dict)
+
+
+@dataclass
+class Results:
+    outputs: dict[str, Link | bool | int | float | str] = field()
 
 
 @dataclass
@@ -62,13 +120,7 @@ class Landing(Base):
 
 @dataclass
 class Conformance:
-    conforms_to: list[str] = field(
-        metadata={
-            "name": "conformsTo",
-            "type": "Attribute",
-            "tokens": True,
-        }
-    )
+    conforms_to: list[str] = field()
 
 
 class StatusCode(StrEnum):
@@ -82,15 +134,15 @@ class StatusCode(StrEnum):
 @dataclass
 class StatusInfo(Base):
     type: str = field()
-    job_id: str = field(metadata={"name": "jobID"})
-    process_id: str = field(metadata={"name": "processID"})
+    job_id: str = field()
+    process_id: str = field()
     status: StatusCode = field()
     message: str | None = field(default=None)
     progress: int | None = field(default=None)
-    created: datetime | None = field(default=None, metadata={"format": "%Y-%m-%dT%H:%M:%S.%f%:z"})
-    started: datetime | None = field(default=None, metadata={"format": "%Y-%m-%dT%H:%M:%S.%f%:z"})
-    finished: datetime | None = field(default=None, metadata={"format": "%Y-%m-%dT%H:%M:%S.%f%:z"})
-    updated: datetime | None = field(default=None, metadata={"format": "%Y-%m-%dT%H:%M:%S.%f%:z"})
+    created: datetime | None = field(default=None)
+    started: datetime | None = field(default=None)
+    finished: datetime | None = field(default=None)
+    updated: datetime | None = field(default=None)
 
 
 @dataclass

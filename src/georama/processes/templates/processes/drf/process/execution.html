@@ -1,5 +1,5 @@
 {% extends 'core/drf/default/detail.html' %}
-{% load static i18n model_extras crispy_forms_tags %}
+{% load static i18n model_extras %}
 
 {% block list_actions %}
 
@@ -36,12 +36,7 @@
 
                     <form id="{{ object.id }}" method="post">
                         {% csrf_token %}
-                        <legend>{% trans 'Parameters' %}</legend>
-                        {{ form|crispy }}
-                        {% if output_form.fields %}
-                            <legend>{% trans 'Output formats' %}</legend>
-                            {{ output_form|crispy }}
-                        {% endif %}
+                        {% render_custom_form serializer template_pack='rest_framework/horizontal' %}
                     </form>
 
 

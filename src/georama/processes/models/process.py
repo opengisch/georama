@@ -2,9 +2,7 @@ import uuid
 
 from django.contrib.auth import get_user_model
 from django.db import models
-from django.forms import forms
 from django.urls import reverse
-from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from guardian.managers import GroupObjectPermissionManager, UserObjectPermissionManager
 from guardian.models import GroupObjectPermissionBase, UserObjectPermissionBase
@@ -16,18 +14,8 @@ from qgis_server_light.interface.job.process.description import (
 from georama.core.common.managers import OrganisationalManager
 from georama.core.models.organisation import Organisation
 from georama.processes.apps import central_app_label
-from georama.processes.interface.ogc_api.processes.part1.v_100.main import (
-    JobControlOptions,
-    Link,
-    ProcessBase,
-    ProcessDetail,
-    TransmissionMode,
-)
+from georama.processes.interface.ogc_api.processes.part1.v_100.main import ProcessDetail
 from georama.processes.managers.process import ProcessManager
-from georama.processes.mappers.input_descriptions import (
-    HtmlInputMapper,
-    HtmlOutputFormatMapper,
-)
 
 User = get_user_model()
 
@@ -81,6 +69,7 @@ class Process(models.Model):
     )
 
     process_description: ProcessDescription | None = None
+    process_detail: ProcessDetail | None = None
     process_warning: ProcessWarning | None = None
 
     def __str__(self):
@@ -94,14 +83,6 @@ class Process(models.Model):
         return self.process_description is not None
 
     @property
-    def inputs_html_form(self) -> type[forms.Form]:
-        return HtmlInputMapper().form_class(self.process_description.inputs)
-
-    @property
-    def outputs_html_form(self) -> type[forms.Form]:
-        return HtmlOutputFormatMapper().form_class(self.process_description.outputs)
-
-    @property
     def title(self) -> str:
         if self.process_description is None:
             return self.algorithm_id
@@ -112,47 +93,6 @@ class Process(models.Model):
         if self.process_description is None:
             return None
         return self.process_description.description
-
-    @property
-    def dataclass(self):
-        return ProcessBase(
-            id=self.algorithm_id,
-            description=self.description,
-            job_control_options=[JobControlOptions.SYNC, JobControlOptions.ASYNC],
-            output_transmission=[TransmissionMode.VALUE],
-            title=self.title,
-            version="1.0.0",
-            links=[
-                Link(
-                    type="application/json",
-                    rel="self",
-                    href=reverse(
-                        f"{central_app_label}:process-detail",
-                        kwargs={"pk": self.pk},
-                    ),
-                    href_lang="en",
-                    title=gettext("Process execution"),
-                ),
-                Link(
-                    type="application/json",
-                    rel="execution",
-                    href=reverse(
-                        f"{central_app_label}:process-execution",
-                        kwargs={"pk": self.pk},
-                    ),
-                    href_lang="en",
-                    title=gettext("Process execution"),
-                ),
-            ],
-        )
-
-    @property
-    def detail_dataclass(self) -> ProcessDetail:
-        return ProcessDetail(
-            **vars(self.dataclass),
-            inputs=self.process_description.inputs,
-            outputs=self.process_description.outputs,
-        )
 
 
 class UserManager(UserObjectPermissionManager, OrganisationalManager): ...

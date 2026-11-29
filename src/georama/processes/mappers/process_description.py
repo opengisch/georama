@@ -1,0 +1,110 @@
+from django.urls import reverse
+from django.utils.translation import gettext
+from qgis_server_light.interface.job.process import description as qsl
+
+from georama.processes.apps import central_app_label
+from georama.processes.interface.ogc_api.processes.part1.v_100.main import (
+    InputDescription,
+    JobControlOptions,
+    Link,
+    OutputDescription,
+    ProcessBase,
+    ProcessDetail,
+    Schema,
+    TransmissionMode,
+)
+from georama.processes.mappers.layer_inputs import LayerInputMapper
+from georama.processes.models.process import Process
+
+
+class ProcessDescriptionMapper(LayerInputMapper):
+    """Maps a published process and the QSL description of its algorithm to the process
+    description Georama shows its clients. A layer input gets the process inputs which fit
+    its marker as `oneOf`.
+    """
+
+    @staticmethod
+    def map_process(process: Process) -> ProcessBase:
+        return ProcessBase(
+            id=process.algorithm_id,
+            description=process.description,
+            job_control_options=[JobControlOptions.SYNC, JobControlOptions.ASYNC],
+            output_transmission=[TransmissionMode.VALUE],
+            title=process.title,
+            version="1.0.0",
+            links=[
+                Link(
+                    type="application/json",
+                    rel="self",
+                    href=reverse(
+                        f"{central_app_label}:process-detail",
+                        kwargs={"pk": process.pk},
+                    ),
+                    href_lang="en",
+                    title=gettext("Process execution"),
+                ),
+                Link(
+                    type="application/json",
+                    rel="execution",
+                    href=reverse(
+                        f"{central_app_label}:process-execution",
+                        kwargs={"pk": process.pk},
+                    ),
+                    href_lang="en",
+                    title=gettext("Process execution"),
+                ),
+            ],
+        )
+
+    def map_process_detail(self, process: Process) -> ProcessDetail:
+        return ProcessDetail(
+            **vars(self.map_process(process)),
+            inputs={
+                input_description.id: self.map_input_description(input_description)
+                for input_description in process.process_description.inputs
+            },
+            outputs={
+                output_description.id: self.map_output_description(output_description)
+                for output_description in process.process_description.outputs
+            },
+        )
+
+    def map_input_description(self, input_description: qsl.InputDescription) -> InputDescription:
+        return InputDescription(
+            title=input_description.title,
+            description=input_description.description,
+            schema=self.map_schema(input_description.schema),
+            min_occurs=input_description.min_occurs,
+            max_occurs=input_description.max_occurs,
+        )
+
+    def map_output_description(
+        self, output_description: qsl.OutputDescription
+    ) -> OutputDescription:
+        return OutputDescription(
+            title=output_description.title,
+            schema=self.map_schema(output_description.schema),
+        )
+
+    def map_schema(self, schema: qsl.Schema) -> Schema:
+        if schema.x_qsl_layer is not None:
+            # the layer format is QSL's knowledge, the client chooses among process inputs
+            return Schema(
+                type=schema.type,
+                title=schema.title,
+                default=schema.default,
+                one_of=self.map_layer_marker(schema.x_qsl_layer),
+            )
+        return Schema(
+            type=schema.type,
+            format=schema.format,
+            title=schema.title,
+            minimum=schema.minimum,
+            maximum=schema.maximum,
+            const=schema.const,
+            default=schema.default,
+            one_of=None
+            if schema.one_of is None
+            else [self.map_schema(option) for option in schema.one_of],
+            content_media_type=schema.content_media_type,
+        )

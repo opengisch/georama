@@ -12,19 +12,9 @@ from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema
 from qgis_server_light.interface.job.common.input import ExecutionMode
 from qgis_server_light.interface.job.process.description import ProcessDescriptions
-from qgis_server_light.interface.job.process.input import (
-    ExecuteOutput,
-    Format,
-    QslJobParameterExecuteProcess,
-)
 from rest_framework import filters, renderers, status
 from rest_framework.decorators import action
-from rest_framework.exceptions import (
-    NotAcceptable,
-    NotFound,
-    PermissionDenied,
-    ValidationError,
-)
+from rest_framework.exceptions import NotAcceptable, NotFound, PermissionDenied
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -62,10 +52,19 @@ from georama.processes.interface.ogc_api.processes.part1.v_100.main import (
     StatusCode,
 )
 from georama.processes.interface.ogc_api.processes.part1.v_100.serializers import (
-    OgcApiDictEncoder,
-    OgcApiProcessDetailDictEncoder,
+    ConformanceSerializer,
+    ExceptionDocumentSerializer,
+    ExecuteSerializer,
+    JobsSerializer,
+    LandingSerializer,
+    ProcessDetailSerializer,
+    ProcessesSerializer,
+    ResultsSerializer,
+    StatusInfoSerializer,
 )
-from georama.processes.mappers.layer_inputs import LayerInputMapper
+from georama.processes.mappers.execute import ExecuteMapper
+from georama.processes.mappers.job import JobMapper
+from georama.processes.mappers.process_description import ProcessDescriptionMapper
 from georama.processes.models.job import Job
 from georama.processes.models.process import Process
 from georama.processes.models.process_input import ProcessInput
@@ -130,7 +129,7 @@ class LandingView(APIView):
         if request.accepted_renderer.format == "html":
             return Response(context, template_name=self.template_name)
 
-        return Response(OgcApiDictEncoder().encode(context["object"]))
+        return Response(LandingSerializer(context["object"]).data)
 
 
 class ConformanceView(APIView):
@@ -157,7 +156,7 @@ class ConformanceView(APIView):
         if request.accepted_renderer.format == "html":
             return Response(context, template_name=self.template_name)
 
-        return Response(OgcApiDictEncoder().encode(context["object"]))
+        return Response(ConformanceSerializer(context["object"]).data)
 
 
 class ProcessDescriptionMixin:
@@ -167,7 +166,14 @@ class ProcessDescriptionMixin:
     async def aget_object(self):
         process = await super().aget_object()
         process.process_description = await qsl.process_description(process.algorithm_id)
+        if process.served:
+            process_description_mapper = ProcessDescriptionMapper(await self.aprocess_inputs())
+            process.process_detail = process_description_mapper.map_process_detail(process)
         return process
+
+    async def aprocess_inputs(self) -> list[ProcessInput]:
+        # managing doesn't execute, so layer inputs offer no process inputs there
+        return []
 
 
 class ProcessWarningMixin(ProcessDescriptionMixin):
@@ -191,28 +197,7 @@ class ProcessWarningMixin(ProcessDescriptionMixin):
 class ProcessInputDescriptionMixin(ProcessDescriptionMixin):
     process_input_perms = ["processes.use_as_process_input"]
 
-    async def aprepare_page(self, page) -> list[Process]:
-        processes = await super().aprepare_page(page)
-        await self.amap_layer_inputs(processes)
-        return processes
-
-    async def aget_object(self):
-        process = await super().aget_object()
-        await self.amap_layer_inputs([process])
-        return process
-
-    async def alayer_input_mapper(self) -> LayerInputMapper:
-        return LayerInputMapper(await self.aaccessible_process_inputs())
-
-    async def amap_layer_inputs(self, processes: list[Process]):
-        layer_input_mapper = await self.alayer_input_mapper()
-        for process in processes:
-            if process.process_description is not None:
-                process.process_description = layer_input_mapper.map_process_description(
-                    process.process_description
-                )
-
-    async def aaccessible_process_inputs(self) -> list[ProcessInput]:
+    async def aprocess_inputs(self) -> list[ProcessInput]:
         queryset = await sync_to_async(ProcessInput.objects.accessible_objects)(
             self.request.georama_organisation,
             self.request.user,
@@ -370,7 +355,6 @@ class ProcessViewSet(ProcessInputDescriptionMixin, GeoramaObjPermViewSetReadOnly
     list_body_partial_template_name: str = "processes/drf/process/partials/list_body.html"
     show_template_name = "processes/drf/process/detail.html"
     execute_template_name = "processes/drf/process/execution.html"
-    output_form_prefix = "outputs"
 
     async def get_breadcrumbs(self):
         breadcrumbs = await super().get_breadcrumbs()
@@ -388,7 +372,7 @@ class ProcessViewSet(ProcessInputDescriptionMixin, GeoramaObjPermViewSetReadOnly
         queryset = await self.afilter_queryset(self.get_queryset())
         page = await self.apaginate_queryset(queryset)
         processes = [
-            process.dataclass
+            ProcessDescriptionMapper.map_process(process)
             for process in await self.aprepare_page(page if page is not None else queryset)
         ]
 
@@ -421,71 +405,38 @@ class ProcessViewSet(ProcessInputDescriptionMixin, GeoramaObjPermViewSetReadOnly
                     )
                 )
 
-        return Response(OgcApiDictEncoder().encode(Processes(processes=processes, links=links)))
+        return Response(ProcessesSerializer(Processes(processes=processes, links=links)).data)
 
     async def aretrieve(self, request: GeoramaDrfRequest, *args, **kwargs):
         if request.accepted_renderer.format == "html":
             return await super().aretrieve(request, *args, **kwargs)
 
         process = await self.aget_object()
-        return Response(OgcApiProcessDetailDictEncoder().encode(process.detail_dataclass))
+        return Response(ProcessDetailSerializer(process.process_detail).data)
 
     @action(detail=True, methods=["get", "post"], url_name="execution", url_path="execution")
     async def execution(self, request: GeoramaDrfRequest, *args, **kwargs):
         context = await self._prepare_single_context()
-        context["form"] = context["object"].inputs_html_form
-        context["output_form"] = context["object"].outputs_html_form(prefix=self.output_form_prefix)
+        process: Process = context["object"]
+        serializer_context = {"process_detail": process.process_detail}
+        is_html = request.accepted_renderer.format == "html"
         if request.method == "GET":
-            if request.accepted_renderer.format == "html":
+            if is_html:
+                context["serializer"] = ExecuteSerializer(context=serializer_context)
                 return Response(context, template_name=self.execute_template_name)
             else:
                 raise NotAcceptable("This endpoint GET method only supports HTML.")
 
-        is_html = request.accepted_renderer.format == "html"
-        if is_html:
-            form = context["form"](request.POST)
-            output_form = context["object"].outputs_html_form(
-                request.POST, prefix=self.output_form_prefix
-            )
-        else:
-            inputs = request.data.get("inputs")
-            if not isinstance(inputs, dict):
-                raise ValidationError({"inputs": _("Expected an object of process inputs.")})
-            form = context["form"](data=inputs)
-            output_form = context["object"].outputs_html_form(
-                data=self.media_type_by_output_id(request.data.get("outputs", {}))
-            )
-            if unknown_output_ids := set(output_form.data) - set(output_form.fields):
-                raise ValidationError(
-                    {"outputs": _("Unknown outputs: %s") % ", ".join(sorted(unknown_output_ids))}
-                )
-
-        inputs_valid = form.is_valid()
-        outputs_valid = output_form.is_valid()
-        if not (inputs_valid and outputs_valid):
+        serializer = ExecuteSerializer(data=request.data, context=serializer_context)
+        if not serializer.is_valid():
             if is_html:
-                context["form"] = form
-                context["output_form"] = output_form
+                context["serializer"] = serializer
                 return Response(context, template_name=self.execute_template_name, status=400)
-            errors = dict(form.errors)
-            if output_form.errors:
-                errors["outputs"] = output_form.errors
-            return Response(errors, status=status.HTTP_400_BAD_REQUEST)
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        process: Process = context["object"]
-        # the layer markers are only in the unmapped description, so it is fetched again
-        layer_input_mapper = await self.alayer_input_mapper()
-        job_parameter = QslJobParameterExecuteProcess(
-            process_id=process.algorithm_id,
-            inputs=await layer_input_mapper.amap_execute_inputs(
-                await qsl.process_description(process.algorithm_id),
-                form.cleaned_data,
-            ),
-            outputs=[
-                ExecuteOutput(id=output_id, format=Format(media_type=media_type))
-                for output_id, media_type in output_form.cleaned_data.items()
-                if media_type
-            ],
+        execute_mapper = ExecuteMapper(await self.aprocess_inputs())
+        job_parameter = await execute_mapper.amap_execute(
+            process.process_description, serializer.save()
         )
         created_at = timezone.now()
         # Georama runs in autocommit, the row is committed when `acreate` returns. So the
@@ -495,7 +446,8 @@ class ProcessViewSet(ProcessInputDescriptionMixin, GeoramaObjPermViewSetReadOnly
             created_at=created_at,
             expires=created_at + Config().job_expire,
             process=process,
-            job_parameters=DictEncoder().encode(job_parameter),
+            job_parameters=serializer.data,
+            qsl_job_parameters=DictEncoder().encode(execute_mapper.redacted(job_parameter)),
         )
 
         if is_html:
@@ -509,30 +461,18 @@ class ProcessViewSet(ProcessInputDescriptionMixin, GeoramaObjPermViewSetReadOnly
         await qsl.submit_job(str(job.id), job_parameter, ExecutionMode.SYNC)
         job.apply_state(await qsl.wait_for_job(str(job.id)))
         await job.asave()
+        job_mapper = JobMapper(request.build_absolute_uri)
         if job.status == StatusCode.SUCCESSFUL:
-            return Response(job.results(request.build_absolute_uri), status=status.HTTP_200_OK)
+            return Response(
+                ResultsSerializer(job_mapper.map_results(job)).data, status=status.HTTP_200_OK
+            )
         if job.status == StatusCode.FAILED:
             return Response(
-                OgcApiDictEncoder().encode(job.status_info(request.build_absolute_uri)),
+                StatusInfoSerializer(job_mapper.map_status_info(job)).data,
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
         # the job did not finish in time, the client continues as if it asked for async
         return self.job_status_response(request, job)
-
-    @staticmethod
-    def media_type_by_output_id(outputs) -> dict[str, str]:
-        if not isinstance(outputs, dict):
-            raise ValidationError({"outputs": _("Expected an object of process outputs.")})
-        try:
-            return {
-                output_id: output["format"]["mediaType"]
-                for output_id, output in outputs.items()
-                if "format" in output
-            }
-        except (KeyError, TypeError) as e:
-            raise ValidationError(
-                {"outputs": _("Expected format.mediaType for each output with a format.")}
-            ) from e
 
     @staticmethod
     def prefers_async(request: GeoramaDrfRequest) -> bool:
@@ -543,7 +483,7 @@ class ProcessViewSet(ProcessInputDescriptionMixin, GeoramaObjPermViewSetReadOnly
         request: GeoramaDrfRequest, job: Job, headers: dict | None = None
     ) -> Response:
         return Response(
-            OgcApiDictEncoder().encode(job.status_info(request.build_absolute_uri)),
+            StatusInfoSerializer(JobMapper(request.build_absolute_uri).map_status_info(job)).data,
             status=status.HTTP_201_CREATED,
             headers={
                 "Location": request.build_absolute_uri(
@@ -723,8 +663,9 @@ class JobViewSet(GeoramaObjPermViewSetReadOnly):
 
         queryset = await self.afilter_queryset(self.get_queryset())
         page = await self.apaginate_queryset(queryset)
+        job_mapper = JobMapper(request.build_absolute_uri)
         jobs = [
-            job.status_info(request.build_absolute_uri)
+            job_mapper.map_status_info(job)
             for job in await self.aprepare_page(page if page is not None else queryset)
         ]
 
@@ -756,14 +697,16 @@ class JobViewSet(GeoramaObjPermViewSetReadOnly):
                         type="application/json",
                     )
                 )
-        return Response(OgcApiDictEncoder().encode(Jobs(jobs=jobs, links=links)))
+        return Response(JobsSerializer(Jobs(jobs=jobs, links=links)).data)
 
     async def aretrieve(self, request: GeoramaDrfRequest, *args, **kwargs):
         if request.accepted_renderer.format == "html":
             return await super().aretrieve(request, *args, **kwargs)
 
         job = await self.aget_object()
-        return Response(OgcApiDictEncoder().encode(job.status_info(request.build_absolute_uri)))
+        return Response(
+            StatusInfoSerializer(JobMapper(request.build_absolute_uri).map_status_info(job)).data
+        )
 
     @action(detail=True, methods=["get"], url_name="results")
     async def results(self, request: GeoramaDrfRequest, *args, **kwargs):
@@ -773,7 +716,9 @@ class JobViewSet(GeoramaObjPermViewSetReadOnly):
 
         job = await self.aget_object()
         if job.status == StatusCode.SUCCESSFUL:
-            return Response(job.results(request.build_absolute_uri))
+            return Response(
+                ResultsSerializer(JobMapper(request.build_absolute_uri).map_results(job)).data
+            )
         if job.status in (StatusCode.FAILED, StatusCode.DISMISSED):
             return self.exception_response(
                 ExceptionType.JOB_RESULTS_FAILED,
@@ -814,10 +759,10 @@ class JobViewSet(GeoramaObjPermViewSetReadOnly):
         exception_type: ExceptionType, title: str, detail: str | None, status_code: int
     ) -> Response:
         return Response(
-            OgcApiDictEncoder().encode(
+            ExceptionDocumentSerializer(
                 ExceptionDocument(
                     type=exception_type, title=title, status=status_code, detail=detail
                 )
-            ),
+            ).data,
             status=status_code,
         )

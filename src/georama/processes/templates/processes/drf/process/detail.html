@@ -23,9 +23,9 @@
         </tr>
     </thead>
     <tbody>
-    {% for input in object.process_description.inputs %}
+    {% for input_id, input in object.process_detail.inputs.items %}
         <tr>
-            <td>{{ input.id }}</td>
+            <td>{{ input_id }}</td>
             <td>{{ input.title }}</td>
             <td>{{ input.schema.type }}</td>
             <td>{{ input.description|default_if_none:'' }}</td>

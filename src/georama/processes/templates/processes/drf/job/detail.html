@@ -27,6 +27,24 @@
     </tbody>
 </table>
 
+<h2>{% trans 'Parameters' %}</h2>
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>{% trans 'Input' %}</th>
+            <th>{% trans 'Value' %}</th>
+        </tr>
+    </thead>
+    <tbody>
+    {% for input_id, values in object.input_values.items %}
+        <tr>
+            <td>{{ input_id }}</td>
+            <td>{{ values|join:', ' }}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+
 {% if object.status == 'successful' %}
 <h2>{% trans 'Results' %}</h2>
 <table class="table table-striped">
