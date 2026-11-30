@@ -36,6 +36,7 @@ class MembershipInlineAdmin(TabularInline):
     model = Membership
     form = MembershipForm
     extra = 0
+    readonly_fields = ("id",)
 
 
 class ProviderAccountListFilter(admin.SimpleListFilter):
@@ -121,6 +122,8 @@ class MembershipAdmin(OrganisationalModelAdmin):
     search_fields = ("user__username", "user__email", "organisation__name")
     actions = ("activate_memberships", "deactivate_memberships")
     form = MembershipForm
+    readonly_fields = ("id",)
+    list_filter_sheet = False
 
     @admin.action(description=_("Activate selected memberships"))
     def activate_memberships(self, request, queryset):
@@ -137,3 +140,4 @@ class MembershipAdmin(OrganisationalModelAdmin):
 class OrganisationAdmin(ModelAdmin):
     inlines = [MembershipInlineAdmin]
     list_display = ["name", "public_access"]
+    readonly_fields = ("id",)
