@@ -131,7 +131,7 @@ it when a project is imported, and receives the project description back.
 
 `QSL_REDIS_URL`
 : URL of the Redis instance used as job queue between Georama and the QSL rendering
-workers (`qsl-worker`). Note that this variable has **no** `GEORAMA_` prefix: it is
+workers (`qsl-worker`) and process workers (`qsl-process-worker`). Note that this variable has **no** `GEORAMA_` prefix: it is
 shared with QSL, which reads the same name.
 
     - **Dev**: set by `compose.yml` to `redis://qsl-redis:6379`, for Georama and the
@@ -198,6 +198,18 @@ same files.
 | `GEORAMA_WEBGIS_OGC_OTHER_CRS`                             | `EPSG:3857 EPSG:4326`                  | Same as `GEORAMA_MAPS_OGC_OTHER_CRS` for the WFS of the webgis app.                                                         |
 | `GEORAMA_FEATURES_REPRESENT_VALUES`                        | `true`                                 | OGC API - Features items show the label of ValueMap fields, as QGIS Server does. Writes take the stored value.              |
 | `GEORAMA_DOCUMENTATION_URL`                                | `https://opengisch.github.io/georama/` | Georama docs url which is used in the templates.                                                                            |
+
+### Processes
+
+The settings of the [Processes](../processes.md) app.
+
+| Variable                                 | Default                                           | Purpose                                                                                                    |
+|------------------------------------------|---------------------------------------------------|------------------------------------------------------------------------------------------------------------|
+| `GEORAMA_PROCESSES_OUTPUT_DIR`           | `/io/process_output`                              | Where the directory the process workers write the job files to is mounted, Georama serves them from there. |
+| `GEORAMA_PROCESSES_SYNC_EXECUTE_TIMEOUT` | `10`                                              | Seconds a synchronous execution waits for the job before it answers like an asynchronous one.              |
+| `GEORAMA_PROCESSES_JOB_EXPIRE`           | `86400` (one day)                                 | Seconds a job and its files are kept after it was created.                                                 |
+| `GEORAMA_PROCESSES_JOB_POLL_INTERVAL`    | `2`                                               | Seconds the job page waits before it asks for the state of a running job again.                            |
+| `GEORAMA_PROCESSES_LANDING_DESCRIPTION`  | `QGIS processing algorithms published by Georama` | Description on the landing page of the processes API.                                                      |
 
 ### Database Tuning
 
@@ -271,21 +283,24 @@ the QSL containers.
 These variables are only used by Docker Compose, when building the images or starting
 the stack. They have no effect on the production image itself.
 
-| Variable                | Default                      | Purpose                                                                                                                                                                       |
-|-------------------------|------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `COMPOSE_FILE`          | `compose.yml`                | Variant of the stack: prod like (unset), dev (`compose.yml:compose.dev.yml`) or dev with local QSL sources (`compose.yml:compose.dev.yml:compose.dev_with_qsl.yml`).          |
-| `PLATFORM`              | `linux/amd64`                | Platform of the services.                                                                                                                                                     |
-| `LOCAL_PROJECTS`        | `./tests/resources/projects` | Directory with the QGIS projects, mounted as `/io/data` in Georama and the QSL services.                                                                                      |
-| `HOST_GEORAMA_DB_PORT`  | `5432`                       | The port which is used to expose georamas db so one can connect directly to inspect tables and data.                                                                          |
-| `HOST_QSL_REDIS_PORT`   | `1234`                       | The port which is used to expose QSL redis so one can connect directly to inspect content.                                                                                    |
-| `PG_SERVICE_CONF`       | `./docker/pg_service.conf`   | PostgreSQL service file, mounted in Georama and the QSL services (`PGSERVICEFILE`).                                                                                           |
-| `QSL_REPLICAS`          | `4`                          | Number of QSL workers (`compose.dev_with_qsl.yml` always runs 1).                                                                                                             |
-| `UID`                   | `1000`                       | **Dev**, **required on Linux** when your ids differ from the default: user id (`id -u`) of the container user, so that files created in the mounted repository belong to you. |
-| `GID`                   | `1000`                       | **Dev**, **required on Linux**, as above: group id (`id -g`) of the container user.                                                                                           |
-| `PYTHON_VERSION`        | `3.12`                       | **Dev**: Python version of the development image.                                                                                                                             |
-| `GEORAMA_DEV_AUTOSTART` | `1`                          | **Dev**: start Georama in the container (`1`) or let it idle (`0`), e.g. to start it yourself for debugging or in a devcontainer.                                             |
-| `LOCAL_QSL_SOURCES`     | _unset_                      | **Dev with local QSL sources**, mandatory: absolute path to your local qgis-server-light checkout.                                                                            |
-| `QSL_DEV_AUTOSTART`     | `1`                          | **Dev with local QSL sources**: same as `GEORAMA_DEV_AUTOSTART` for the QSL worker.                                                                                           |
+| Variable                         | Default                          | Purpose                                                                                                                                                                                                                |
+|----------------------------------|----------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `COMPOSE_FILE`                   | `compose.yml`                    | Variant of the stack: prod like (unset), dev (`compose.yml:compose.dev.yml`) or dev with local QSL sources (`compose.yml:compose.dev.yml:compose.dev_with_qsl.yml`).                                                   |
+| `PLATFORM`                       | `linux/amd64`                    | Platform of the services.                                                                                                                                                                                              |
+| `LOCAL_PROJECTS`                 | `./tests/resources/projects`     | Directory with the QGIS projects, mounted as `/io/data` in Georama and the QSL services.                                                                                                                               |
+| `HOST_GEORAMA_DB_PORT`           | `5432`                           | The port which is used to expose georamas db so one can connect directly to inspect tables and data.                                                                                                                   |
+| `HOST_QSL_REDIS_PORT`            | `1234`                           | The port which is used to expose QSL redis so one can connect directly to inspect content.                                                                                                                             |
+| `PG_SERVICE_CONF`                | `./docker/pg_service.conf`       | PostgreSQL service file, mounted in Georama and the QSL services (`PGSERVICEFILE`).                                                                                                                                    |
+| `QSL_REPLICAS`                   | `4`                              | Number of QSL workers (`compose.dev_with_qsl.yml` always runs 1).                                                                                                                                                      |
+| `QSL_PROCESS_WORKER_REPLICAS`    | `1`                              | Number of QSL process workers (`compose.dev_with_qsl.yml` always runs 1).                                                                                                                                              |
+| `QSL_PROCESS_ALLOWLIST`          | `native:buffer,native:centroids` | Passed to the process workers, the algorithms they serve, see the [worker documentation of QGIS-Server-Light](https://github.com/opengisch/qgis-server-light/blob/main/docs/src/usage.worker.cli.md).                  |
+| `QSL_PROCESS_INTERNAL_ALLOWLIST` | _empty_                          | Passed to the process workers, the algorithms they serve for Georama only, see the [worker documentation of QGIS-Server-Light](https://github.com/opengisch/qgis-server-light/blob/main/docs/src/usage.worker.cli.md). |
+| `UID`                            | `1000`                           | **Dev**, **required on Linux** when your ids differ from the default: user id (`id -u`) of the container user, so that files created in the mounted repository belong to you.                                          |
+| `GID`                            | `1000`                           | **Dev**, **required on Linux**, as above: group id (`id -g`) of the container user.                                                                                                                                    |
+| `PYTHON_VERSION`                 | `3.12`                           | **Dev**: Python version of the development image.                                                                                                                                                                      |
+| `GEORAMA_DEV_AUTOSTART`          | `1`                              | **Dev**: start Georama in the container (`1`) or let it idle (`0`), e.g. to start it yourself for debugging or in a devcontainer.                                                                                      |
+| `LOCAL_QSL_SOURCES`              | _unset_                          | **Dev with local QSL sources**, mandatory: absolute path to your local qgis-server-light checkout.                                                                                                                     |
+| `QSL_DEV_AUTOSTART`              | `1`                              | **Dev with local QSL sources**: same as `GEORAMA_DEV_AUTOSTART` for the QSL worker.                                                                                                                                    |
 
 ## Summary: Dev vs Prod
 

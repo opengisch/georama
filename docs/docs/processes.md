@@ -1,0 +1,111 @@
+---
+icon: lucide/workflow
+---
+
+# Processes
+
+Georama publishes QGIS processing algorithms as [OGC API - Processes - Part 1: Core](https://docs.ogc.org/is/18-062r2/18-062r2.html).
+Georama does not run the algorithms itself. QGIS-Server-Light process workers run them,
+and Georama decides who may run which process with which layers, keeps track of the jobs
+and hands out their results.
+
+```mermaid
+flowchart LR
+    client["Client<br/>browser, QGIS, script"]
+    georama["Georama<br/>processes app"]
+    redis[("Redis<br/>jobs:process")]
+    worker["QSL process worker"]
+    output[("process-output<br/>volume")]
+    client -->|" execute, status, results "| georama
+    georama -->|" job with the resolved layers "| redis
+    redis --> worker
+    worker -->|" state, progress, result "| redis
+    worker -->|" files "| output
+    output -->|" downloads "| georama
+```
+
+## What Gets Published
+
+**Processes.** Which algorithms are served is decided by the process workers, see the
+[worker documentation of QGIS-Server-Light](https://github.com/opengisch/qgis-server-light/blob/main/docs/src/usage.worker.cli.md).
+A publisher picks among them under *Publish processes from QGIS* in the management pages
+of the processes app. A published process is listed as long as a process worker serves
+it. When the workers run different QGIS versions or describe a process differently, the
+management pages show a warning on it, so the deployment can be corrected.
+
+Processes the workers mark as internal are served for Georama itself. They are never
+offered for publishing.
+
+**Process inputs.** QGIS-Server-Light does not know which layers exist. A datasource is
+offered as layer to processes once it is published as process input, with the
+*ProcessInput* action on the datasource. An input of a process is offered the process
+inputs which fit it: the kind of layer (vector or raster) and, for vector layers, the
+geometry type.
+
+**Permissions.** Both work like the other published objects of Georama. A public process
+can be executed by everybody, otherwise the *execute* permission on the process is
+needed. A public process input can be used by everybody, otherwise the *use as process
+input* permission is needed. A job belongs to the user who executed it, only they (and
+superusers) see it.
+
+## Endpoints
+
+All paths are below <http://localhost:4242/processes/> and end with a slash.
+
+| Path                               | What it is                                                 |
+|------------------------------------|------------------------------------------------------------|
+| `/`                                | Landing page with the links to everything below            |
+| `conformance/`                     | The conformance classes Georama implements                 |
+| `processes/`                       | The processes the user may execute                         |
+| `processes/<id>/`                  | The description of a process with its inputs and outputs   |
+| `processes/<id>/execution/`        | Executes the process (`POST`), the HTML page offers a form |
+| `jobs/`                            | The jobs of the user                                       |
+| `jobs/<id>/`                       | The status of a job, with its progress while it runs       |
+| `jobs/<id>/results/`               | The results of a successful job                            |
+| `jobs/<id>/results/<output id>/`   | The file of one output, as download                        |
+| `schema/`                          | The OpenAPI definition, see [OpenAPI](#openapi)            |
+| `schema/swagger/`, `schema/redoc/` | The documentation of the API, built from the definition    |
+
+Every endpoint answers as HTML or JSON. `?f=json` or `?f=html` decides, without it the
+`Accept` header does. `f` wins over `Accept`.
+
+## Executing
+
+An execute request names the values of the inputs and, for file outputs, the format:
+
+```json
+{
+  "inputs": {"INPUT": "<process input id>", "DISTANCE": 10},
+  "outputs": {"OUTPUT": {"format": {"mediaType": "application/geo+json"}}}
+}
+```
+
+- **Synchronous** (the default): Georama waits up to
+  `GEORAMA_PROCESSES_SYNC_EXECUTE_TIMEOUT` seconds and answers with the results. A job
+  which isn't finished by then is answered like an asynchronous one.
+- **Asynchronous** (header `Prefer: respond-async`): Georama answers right away with
+  `201`, the status of the job and its URL in `Location`. The client follows the status
+  until the job is finished and then fetches the results.
+
+A file output is answered as link to its download. Without a chosen format the first
+format the process offers is written.
+
+## Jobs and Their Files
+
+A job and its files are kept for `GEORAMA_PROCESSES_JOB_EXPIRE` seconds after it was
+created. The `georama-housekeeping` service runs `manage delete_expired_jobs` every hour,
+which deletes the expired jobs together with their files.
+
+The process workers write the files, Georama serves them. So Georama and the housekeeping
+need the directory the process workers write to, mounted at
+`GEORAMA_PROCESSES_OUTPUT_DIR`. In the compose stack it is the volume `process-output`.
+Where the workers write is described in the
+[worker documentation of QGIS-Server-Light](https://github.com/opengisch/qgis-server-light/blob/main/docs/src/usage.worker.cli.md).
+
+## OpenAPI
+
+`schema/?f=json` is the OpenAPI 3.0 definition of the processes API, linked from the
+landing page together with Swagger and Redoc. The processes are only known at runtime, so
+the definition is built for the user asking for it: each process the user may execute
+gets its own execution path with the inputs it accepts, and the `id` of the processes
+and process inputs offers the ones the user may access.

@@ -23,6 +23,9 @@ Built for flexibility and integration, Georama streamlines the process of servin
 - **WFS 3 Publishing via `pygeoapi`**
   Share your data using the modern **OGC API - Features** (WFS 3) standard, backed by [pygeoapi](https://github.com/geopython/pygeoapi).
 
+- **Processing with OGC API - Processes**
+  Publish QGIS processing algorithms and let users run them on the layers they may use, see [Processes](processes.md).
+
 - **Metadata Management**
   Maintain flexible and extensible metadata for your layers, datasets, and services.
 
