@@ -257,6 +257,15 @@ class GeoramaTemplateViewSetReadOnly(
         return ordering_context
 
     async def aprepare_page(self, page):
+        """A hook to enrich the objects of a page before they are rendered, e.g. with what
+        a remote service knows about them. It is called for the HTML list and the JSON list.
+
+        Args:
+            page: The objects of the current page, or all if the list is not paginated.
+
+        Returns:
+            The objects to render.
+        """
         return page
 
     async def alist(self, request, *args, **kwargs):
@@ -295,8 +304,9 @@ class GeoramaTemplateViewSetReadOnly(
         return self.url_name("detail")
 
     async def aretrieve(self, request: GeoramaDrfRequest, *args, **kwargs):
-        """Render HTML detail requests as the read-only show page."""
+        # no docstring, drf-spectacular would show it on every retrieve of every API
         if request.accepted_renderer.format == "html":
+            # HTML gets the read-only show page, editing has its own `aform_update`
             context = await self._prepare_single_context()
             return Response(context, template_name=self.show_template_name)
         return await super().aretrieve(request, *args, **kwargs)
@@ -436,6 +446,7 @@ class GeoramaTemplateViewSet(
         renderer_classes=[renderers.TemplateHTMLRenderer],
     )
     async def aform_update(self, request, *args, **kwargs):
+        # GET shows the form, POST saves it and goes back to the read-only show page
         if request.method == "GET":
             if request.accepted_renderer.format == "html":
                 context = await self._prepare_single_context()

@@ -77,11 +77,17 @@ User = get_user_model()
 
 
 class LandingView(APIView):
+    """The landing page of OGC API - Processes."""
+
     permission_classes = [AllowAny]
     renderer_classes = [renderers.JSONRenderer, renderers.TemplateHTMLRenderer]
     template_name = "processes/drf/landing.html"
 
-    @extend_schema(responses=LandingSerializer)
+    @extend_schema(
+        description="The landing page with the links to the API definition, the "
+        "conformance and the processes.",
+        responses=LandingSerializer,
+    )
     def get(self, request, *args, **kwargs):
         context = {
             "view": self,
@@ -158,11 +164,16 @@ class LandingView(APIView):
 
 
 class ConformanceView(APIView):
+    """The conformance classes of OGC API - Processes this API implements."""
+
     permission_classes = [AllowAny]
     renderer_classes = [renderers.JSONRenderer, renderers.TemplateHTMLRenderer]
     template_name = "processes/drf/conformance.html"
 
-    @extend_schema(responses=ConformanceSerializer)
+    @extend_schema(
+        description="The conformance classes of OGC API - Processes this API implements.",
+        responses=ConformanceSerializer,
+    )
     def get(self, request, *args, **kwargs):
         context = {
             "view": self,
@@ -187,6 +198,10 @@ class ConformanceView(APIView):
 
 
 class ProcessDescriptionMixin:
+    """Attaches the description QSL serves to the processes of a page and to a single
+    process, which gets the description the client sees too.
+    """
+
     async def aprepare_page(self, page) -> list[Process]:
         return await page.adescribed()
 
@@ -224,6 +239,8 @@ class ProcessWarningMixin(ProcessDescriptionMixin):
 
 
 class ProcessInputDescriptionMixin(ProcessDescriptionMixin):
+    """Offers the process inputs the user may use to the layer inputs, for executing."""
+
     process_input_perms = ["processes.use_as_process_input"]
 
     async def aprocess_inputs(self) -> list[ProcessInput]:
@@ -237,6 +254,10 @@ class ProcessInputDescriptionMixin(ProcessDescriptionMixin):
 
 
 class ManageProcessViewSet(ProcessWarningMixin, GeoramaManagerWithPermissionsViewSet):
+    """Publishes the processes the process-workers serve and manages who may execute
+    them.
+    """
+
     queryset = Process.objects.all()
     serializer_class = ProcessSerializer
     filter_backends = [
@@ -278,6 +299,7 @@ class ManageProcessViewSet(ProcessWarningMixin, GeoramaManagerWithPermissionsVie
         return response
 
     async def perform_acreate(self, serializer):
+        # the answer shows the process with its title and warning like the list does
         await serializer.asave(organisation=self.request.georama_organisation)
         serializer.instance.process_description = await qsl.process_description(
             serializer.instance.algorithm_id
@@ -465,6 +487,8 @@ class ProcessViewSet(
     ProcessInputDescriptionMixin,
     GeoramaObjPermViewSetReadOnly,
 ):
+    """The processes the user may execute, their descriptions and their execution."""
+
     queryset = Process.objects.all()
     serializer_class = ProcessSerializer
     required_obj_perms = [
@@ -496,6 +520,13 @@ class ProcessViewSet(
         return queryset.filter(algorithm_id__in=await qsl.served_algorithm_ids())
 
     async def aexecutable_processes(self) -> list[Process]:
+        """Collects the processes the user may execute, each with the description a
+        client sees. The OpenAPI document needs them to describe the execution of each
+        process, so it filters exactly like the list does.
+
+        Returns:
+            The processes with their `process_detail`.
+        """
         processes = await (await self.afilter_queryset(self.get_queryset())).adescribed()
         process_description_mapper = ProcessDescriptionMapper(
             self.request.build_absolute_uri, await self.aprocess_inputs()
@@ -505,7 +536,7 @@ class ProcessViewSet(
         return processes
 
     # only to carry the schema, `extend_schema_view` doesn't know the `alist` of adrf
-    @extend_schema(responses=ProcessesSerializer)
+    @extend_schema(description="The processes the user may execute.", responses=ProcessesSerializer)
     async def alist(self, request: GeoramaDrfRequest, *args, **kwargs):
         return await super().alist(request, *args, **kwargs)
 
@@ -515,7 +546,10 @@ class ProcessViewSet(
         processes = [process_description_mapper.map_process(process) for process in objects]
         return ProcessesSerializer(Processes(processes=processes, links=links)).data
 
-    @extend_schema(responses={200: ProcessDetailSerializer, 404: ExceptionDocumentSerializer})
+    @extend_schema(
+        description="The description of the process with its inputs and outputs.",
+        responses={200: ProcessDetailSerializer, 404: ExceptionDocumentSerializer},
+    )
     async def aretrieve(self, request: GeoramaDrfRequest, *args, **kwargs):
         if request.accepted_renderer.format == "html":
             return await super().aretrieve(request, *args, **kwargs)
@@ -615,12 +649,26 @@ class ProcessViewSet(
 
     @staticmethod
     def prefers_async(request: GeoramaDrfRequest) -> bool:
+        """Tells if the client asks for an asynchronous execution with
+        `Prefer: respond-async`, the default is synchronous.
+        """
         return "respond-async" in request.headers.get("Prefer", "")
 
     @staticmethod
     def job_status_response(
         request: GeoramaDrfRequest, job: Job, headers: dict | None = None
     ) -> Response:
+        """Answers an execution with the status of its job, for an asynchronous one and
+        for a synchronous one which didn't finish in time.
+
+        Args:
+            request: The request of the execution.
+            job: The job of the execution.
+            headers: Further headers, e.g. `Preference-Applied`.
+
+        Returns:
+            The status info with 201 and the job in `Location`.
+        """
         return Response(
             StatusInfoSerializer(JobMapper(request.build_absolute_uri).map_status_info(job)).data,
             status=status.HTTP_201_CREATED,
@@ -634,6 +682,8 @@ class ProcessViewSet(
 
 
 class ManageProcessInputViewSet(GeoramaManagerWithPermissionsViewSet):
+    """Publishes datasources as process inputs and manages who may use them."""
+
     queryset = ProcessInput.objects.all()
     serializer_class = ProcessInputSerializer
     filter_backends = [
@@ -706,6 +756,8 @@ class ManageProcessInputViewSet(GeoramaManagerWithPermissionsViewSet):
 
 
 class ProcessInputViewSet(GeoramaObjPermViewSetReadOnly):
+    """The process inputs the user may use as layer input of processes."""
+
     queryset = ProcessInput.objects.all()
     serializer_class = ProcessInputSerializer
     required_obj_perms = [
@@ -728,6 +780,8 @@ class ProcessInputViewSet(GeoramaObjPermViewSetReadOnly):
 
 
 class ManageJobViewSet(GeoramaManagerViewSet):
+    """The jobs of the organisation."""
+
     queryset = Job.objects.all()
     serializer_class = JobSerializer
     required_obj_perms = []
@@ -749,6 +803,8 @@ class ManageJobViewSet(GeoramaManagerViewSet):
 
 
 class JobViewSet(OgcApiExceptionMixin, OgcApiListMixin, GeoramaObjPermViewSetReadOnly):
+    """The jobs the user executed, with their status and results."""
+
     queryset = Job.objects.all()
     serializer_class = JobSerializer
     required_obj_perms = []
@@ -803,6 +859,11 @@ class JobViewSet(OgcApiExceptionMixin, OgcApiListMixin, GeoramaObjPermViewSetRea
 
     @staticmethod
     async def arefresh_state(job: Job):
+        """Asks QSL for the state of an unfinished job and saves it on the record.
+
+        Args:
+            job: The job to refresh.
+        """
         # lazy sync, finished jobs don't change anymore
         if job.is_finished:
             return
@@ -810,7 +871,7 @@ class JobViewSet(OgcApiExceptionMixin, OgcApiListMixin, GeoramaObjPermViewSetRea
         await job.asave()
 
     # only to carry the schema, `extend_schema_view` doesn't know the `alist` of adrf
-    @extend_schema(responses=JobsSerializer)
+    @extend_schema(description="The jobs the user executed.", responses=JobsSerializer)
     async def alist(self, request: GeoramaDrfRequest, *args, **kwargs):
         return await super().alist(request, *args, **kwargs)
 
@@ -819,7 +880,10 @@ class JobViewSet(OgcApiExceptionMixin, OgcApiListMixin, GeoramaObjPermViewSetRea
         jobs = [job_mapper.map_status_info(job) for job in objects]
         return JobsSerializer(Jobs(jobs=jobs, links=links)).data
 
-    @extend_schema(responses={200: StatusInfoSerializer, 404: ExceptionDocumentSerializer})
+    @extend_schema(
+        description="The status of the job.",
+        responses={200: StatusInfoSerializer, 404: ExceptionDocumentSerializer},
+    )
     async def aretrieve(self, request: GeoramaDrfRequest, *args, **kwargs):
         if request.accepted_renderer.format == "html":
             return await super().aretrieve(request, *args, **kwargs)
@@ -830,6 +894,7 @@ class JobViewSet(OgcApiExceptionMixin, OgcApiListMixin, GeoramaObjPermViewSetRea
         )
 
     @extend_schema(
+        description="The results, once the job finished successfully.",
         responses={
             200: OpenApiResponse(
                 OpenApiTypes.OBJECT,
@@ -837,7 +902,7 @@ class JobViewSet(OgcApiExceptionMixin, OgcApiListMixin, GeoramaObjPermViewSetRea
             ),
             404: ExceptionDocumentSerializer,
             500: ExceptionDocumentSerializer,
-        }
+        },
     )
     @action(detail=True, methods=["get"], url_name="results")
     async def results(self, request: GeoramaDrfRequest, *args, **kwargs):
@@ -864,6 +929,7 @@ class JobViewSet(OgcApiExceptionMixin, OgcApiListMixin, GeoramaObjPermViewSetRea
     # drf-spectacular names by the path without its parameters, that is the one of `results`
     @extend_schema(
         operation_id="jobs_results_output_retrieve",
+        description="The file of one output of the job.",
         responses={
             (200, "application/octet-stream"): OpenApiResponse(
                 OpenApiTypes.BINARY, description="The file of the output."

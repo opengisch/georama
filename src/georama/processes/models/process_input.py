@@ -16,6 +16,10 @@ from georama.processes.managers.process_input import ProcessInputManager
 
 
 class ProcessInput(models.Model):
+    """A datasource published to be offered as layer input of processes. Which processes
+    get it offered is decided by the layer marker of their inputs, see `fits`.
+    """
+
     ORGANISATION_FIELD_NAME = "datasource__project__organisation"
 
     PERMISSIONS = {
@@ -91,6 +95,15 @@ class ProcessInput(models.Model):
         return self.datasource.to_qsl_job_layer(identifier=self.identifier, name=self.title)
 
     def fits(self, marker: QslLayerMarker) -> bool:
+        """Decides if the process input can be offered to a layer input. The kind of the
+        datasource has to be accepted, a vector layer needs an accepted geometry type too.
+
+        Args:
+            marker: The marker QSL sets on the schema of a layer input.
+
+        Returns:
+            True if the process input can be used there.
+        """
         accepted_datasource_types = [
             self.DATASOURCE_TYPE_BY_LAYER_KIND[kind] for kind in marker.kinds
         ]

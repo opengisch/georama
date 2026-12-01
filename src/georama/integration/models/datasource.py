@@ -178,6 +178,14 @@ class Datasource(models.Model):
         """Convert datasource to QSL job layer for rendering. Publishing layers (WMS layer,
         process input) pass their own identifier and name, without them the datasource
         speaks for itself.
+
+        Args:
+            identifier: The id QSL knows the layer by, the datasource id if not given.
+            name: The name of the layer, the datasource name if not given.
+            style_name: The style to render with, the default style if not given.
+
+        Returns:
+            The layer as QSL loads it.
         """
         source_definition = self.source_to_qsl.definition
         if style_name is not None:

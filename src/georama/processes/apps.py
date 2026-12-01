@@ -19,6 +19,7 @@ class ProcessConfig(GeoramaAbstractConfig):
     app_index_page = "processes:api-landing"
 
     def ready(self):
+        # imported here, the models aren't loaded before the app is ready
         from georama.core.common.remote_actions import RemoteAction, register_remote_action
         from georama.integration.models.datasource import Datasource
         from georama.processes.models.job import Job

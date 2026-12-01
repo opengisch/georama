@@ -23,6 +23,15 @@ class LayerInputMapper:
         ]
 
     def map_layer_marker(self, layer_marker: QslLayerMarker) -> list[Schema]:
+        """Offers the fitting process inputs as choices of a layer input, the marker of
+        QSL is replaced by them.
+
+        Args:
+            layer_marker: The marker of the layer input.
+
+        Returns:
+            A choice per fitting process input, its id as `enum` of one.
+        """
         return [
             Schema(
                 enum=[process_input.identifier],
@@ -33,6 +42,17 @@ class LayerInputMapper:
         ]
 
     async def amap_layer_value(self, layer_marker: QslLayerMarker, identifier: str) -> QslJobLayer:
+        """Resolves the process input a client chose for a layer input to the layer QSL
+        loads. The execute serializer only accepts the offered choices, so the identifier
+        fits.
+
+        Args:
+            layer_marker: The marker of the layer input.
+            identifier: The id of the chosen process input.
+
+        Returns:
+            The layer with its source.
+        """
         fitting_process_inputs = {
             process_input.identifier: process_input
             for process_input in self.fitting_process_inputs(layer_marker)

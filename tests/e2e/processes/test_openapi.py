@@ -218,5 +218,17 @@ class TestOpenApiDocument:
     def test_ogc_api_components_have_no_developer_notes(self, client, state_queue):
         response = client.get("/processes/schema/?f=json")
 
-        # the docstring of the base serializer is meant for developers only
-        assert "description" not in response.json()["components"]["schemas"]["Processes"]
+        # drf-spectacular takes the first docstring up the MRO, the list tells about itself
+        # and not about how the base serializer leaves out `null`
+        assert response.json()["components"]["schemas"]["Processes"]["description"] == (
+            "The processes with the links to page through them."
+        )
+
+    def test_ogc_api_operations_have_no_developer_notes(self, client, state_queue):
+        response = client.get("/processes/schema/?f=json")
+
+        # without its own description the job list showed the docstring of
+        # `OgcApiExceptionMixin`, the first mixin of the viewset
+        assert response.json()["paths"]["/processes/jobs/"]["get"]["description"] == (
+            "The jobs the user executed."
+        )

@@ -21,6 +21,11 @@ User = get_user_model()
 
 
 class Job(models.Model):
+    """The record of an execution. QSL only keeps the state of a job for a while, the
+    job record keeps what Georama needs to answer for it afterwards: the execute request
+    of the client, the last state and the result, until the job expires.
+    """
+
     ORGANISATION_FIELD_NAME = "process__organisation"
 
     STATUS_CODE_BY_QSL_STATUS = {
@@ -79,6 +84,13 @@ class Job(models.Model):
         return self.status in (StatusCode.SUCCESSFUL, StatusCode.FAILED, StatusCode.DISMISSED)
 
     def apply_state(self, job_state: JobState | None):
+        """Takes over the state QSL reports for the job. The record is not saved, the
+        caller decides when.
+
+        Args:
+            job_state: The state of the job in QSL, `None` if QSL doesn't know the job
+                anymore, which is a failure from the client's point of view.
+        """
         self.updated = timezone.now()
         if job_state is None:
             self.status = StatusCode.FAILED.value
@@ -108,6 +120,12 @@ class Job(models.Model):
 
     @property
     def input_values(self) -> dict[str, list]:
+        """The input values of the execute request for the job page, a process input
+        shown by its title instead of its id.
+
+        Returns:
+            The values by input id, always as list.
+        """
         # a process input is shown by the title it had when the job was executed
         layer_titles = self.layer_titles
         return {
@@ -120,6 +138,11 @@ class Job(models.Model):
 
     @property
     def layer_titles(self) -> dict[str, str]:
+        """The titles of the process inputs as they were resolved for QSL.
+
+        Returns:
+            The title by process input id, empty if the request never reached QSL.
+        """
         if self.qsl_job_parameters is None:
             return {}
         return {
@@ -130,6 +153,14 @@ class Job(models.Model):
         }
 
     def reference(self, output_id: str) -> Reference | None:
+        """The file an output of a successful job points to.
+
+        Args:
+            output_id: The id of the output.
+
+        Returns:
+            The reference, `None` if the job isn't successful or the output is no file.
+        """
         if self.status != StatusCode.SUCCESSFUL:
             return None
         for output in self.process_result.outputs:
@@ -151,6 +182,14 @@ class Job(models.Model):
 
     @staticmethod
     def reference_path(reference: Reference) -> Path | None:
+        """Resolves the file of a reference below the output dir.
+
+        Args:
+            reference: The reference of an output, relative to the output dir.
+
+        Returns:
+            The absolute path, `None` if it points outside the output dir.
+        """
         output_dir = Config().output_dir.resolve()
         path = (output_dir / reference.href).resolve()
         # the path comes from the worker, still a file outside the output dir is never served

@@ -5,6 +5,8 @@ from georama.core.common.managers import OrganisationalManager
 
 
 class JobManager(OrganisationalManager):
+    """Manager of the jobs, a job belongs to the organisation of its process."""
+
     def get_queryset(self) -> models.QuerySet:
         """Always prefetch bound fields to reduce queries.
 

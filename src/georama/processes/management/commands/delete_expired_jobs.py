@@ -5,6 +5,11 @@ from georama.processes.models.job import Job
 
 
 class Command(BaseCommand):
+    """Deletes the jobs which outlived `PROCESSES_JOB_EXPIRE`. Their output dirs go with
+    them through the `post_delete` signal of `Job`. Meant to run regularly, the
+    `housekeeping` service of the compose setup does it every hour.
+    """
+
     help = "Deletes expired process jobs together with their output dir"
 
     def handle(self, *args, **options):

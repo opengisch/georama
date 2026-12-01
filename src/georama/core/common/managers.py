@@ -57,6 +57,10 @@ class OrganisationalManager(models.Manager.from_queryset(OrganisationalQuerySet)
 
 
 class PublicOrProtectedManager(OrganisationalManager):
+    """Manager of models whose objects are either public or protected by object
+    permissions, like layers or processes.
+    """
+
     def get_public_or_permitted(
         self, organisation: Organisation, user, perms
     ) -> OrganisationalQuerySet:
@@ -75,6 +79,22 @@ class PublicOrProtectedManager(OrganisationalManager):
         object_ids: list[str] | None = None,
         include_public: bool = False,
     ) -> OrganisationalQuerySet:
+        """The objects of the organisation the user may access.
+
+        Args:
+            organisation: The organisation the objects belong to.
+            user: The user asking for the objects.
+            perms: The object permissions the user needs.
+            object_ids: The ids the request asks for, `None` for all accessible ones.
+            include_public: True if public objects are accessible without permission.
+
+        Returns:
+            The accessible objects.
+
+        Raises:
+            DoesNotExist: In case an id of `object_ids` doesn't exist in the organisation.
+            PermissionError: In case an id of `object_ids` isn't accessible to the user.
+        """
         perm_qs = self.get_public_or_permitted if include_public else self.get_permitted
         if object_ids is None:
             # most notably this is the case on capability requests

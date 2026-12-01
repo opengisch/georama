@@ -21,6 +21,19 @@ User = get_user_model()
 
 
 class Process(models.Model):
+    """A QGIS processing algorithm published as process of the OGC API. Only the
+    algorithm id is stored, everything else is told by the process-workers serving it
+    and attached at runtime.
+
+    Attributes:
+        process_description: The description QSL serves for the algorithm, `None` if no
+            alive worker serves it. Set by `ProcessQuerySet.adescribed` or the viewsets.
+        process_detail: The description the client sees, with the process inputs it may
+            use. Set by the viewset.
+        process_warning: The warning if the workers don't agree on the algorithm. Only
+            seen on the management pages.
+    """
+
     ORGANISATION_FIELD_NAME = "organisation"
 
     PERMISSIONS = {

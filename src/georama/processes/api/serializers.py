@@ -14,6 +14,8 @@ User = get_user_model()
 
 
 class JobSerializer(serializers.ModelSerializer):
+    """A job, the execution of a process with its state and result."""
+
     class Meta:
         model = Job
         fields = [
@@ -47,6 +49,10 @@ class JobSerializer(serializers.ModelSerializer):
 
 
 class ProcessSerializer(serializers.ModelSerializer):
+    """A QGIS processing algorithm published as process. Title and description come from
+    the process-workers serving it, the warning tells if they don't agree on it.
+    """
+
     title = serializers.CharField(read_only=True)
     description = serializers.CharField(read_only=True)
     process_warning = serializers.SerializerMethodField()
@@ -89,6 +95,8 @@ class ProcessSerializer(serializers.ModelSerializer):
 
 
 class NonPublishedProcessSerializer(serializers.Serializer):
+    """A process the process-workers serve which is not published yet."""
+
     id = serializers.CharField(read_only=True)
     title = serializers.CharField(read_only=True)
     description = serializers.CharField(read_only=True, allow_null=True)
@@ -117,6 +125,8 @@ class ProcessPermissionActionSerializer(PermissionActionSerializer):
 
 
 class ProcessInputSerializer(serializers.ModelSerializer):
+    """A datasource published to be offered as layer input of processes."""
+
     title = serializers.CharField(read_only=True)
     datasource = PrimaryKeyRelatedField(read_only=True)
 
@@ -132,6 +142,8 @@ class ProcessInputSerializer(serializers.ModelSerializer):
 
 
 class PublishFromDatasourceInput(serializers.Serializer):
+    """The datasource to publish as process input."""
+
     pk = serializers.UUIDField(
         required=True,
         help_text=_(

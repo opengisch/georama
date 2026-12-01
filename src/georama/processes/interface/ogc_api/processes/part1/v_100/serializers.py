@@ -18,14 +18,11 @@ from georama.processes.interface.ogc_api.processes.part1.v_100.main import (
 )
 
 
-# the docstring below is for developers, drf-spectacular would show it on every component
-@extend_schema_serializer(description="")
+# The base of the OGC API - Processes documents. Optional values which are not set are
+# left out instead of being written as `null`, the specification types them without
+# `null`. No docstring on purpose: drf-spectacular takes the first docstring of the MRO
+# as description of a component, the documents below tell about themselves instead
 class OgcApiSerializer(serializers.Serializer):
-    """A serializer for the OGC API - Processes documents. Optional values which are not
-    set are left out instead of being written as `null`, the specification types them
-    without `null`.
-    """
-
     def to_representation(self, instance) -> dict:
         return {
             key: value
@@ -35,6 +32,8 @@ class OgcApiSerializer(serializers.Serializer):
 
 
 class LinkSerializer(OgcApiSerializer):
+    """A link to a related document."""
+
     href = serializers.CharField()
     rel = serializers.CharField(required=False)
     type = serializers.CharField(required=False)
@@ -47,16 +46,26 @@ class BaseSerializer(OgcApiSerializer):
 
 
 class LandingSerializer(BaseSerializer):
+    """The landing page with the links to the API definition, the conformance and the
+    processes.
+    """
+
     title = serializers.CharField()
     description = serializers.CharField()
 
 
 class ConformanceSerializer(OgcApiSerializer):
+    """The conformance classes this API implements."""
+
     def get_fields(self) -> dict:
         return {"conformsTo": serializers.ListField(source="conforms_to")}
 
 
 class SchemaSerializer(OgcApiSerializer):
+    """The schema of the value of an input or an output. A choice is an entry of `oneOf`
+    with its value as `enum` of one and a `title`.
+    """
+
     type = serializers.CharField(required=False)
     format = serializers.CharField(required=False)
     title = serializers.CharField(required=False)
@@ -77,6 +86,8 @@ class SchemaSerializer(OgcApiSerializer):
 
 
 class InputDescriptionSerializer(OgcApiSerializer):
+    """An input of a process. With `maxOccurs` other than 1 it takes a list of values."""
+
     title = serializers.CharField()
     description = serializers.CharField(required=False)
     schema = SchemaSerializer()
@@ -89,11 +100,15 @@ class InputDescriptionSerializer(OgcApiSerializer):
 
 
 class OutputDescriptionSerializer(OgcApiSerializer):
+    """An output of a process. A file output offers its formats as `oneOf`."""
+
     title = serializers.CharField()
     schema = SchemaSerializer()
 
 
 class ProcessSerializer(BaseSerializer):
+    """A process as the process list shows it, without inputs and outputs."""
+
     id = serializers.CharField()
     title = serializers.CharField()
     description = serializers.CharField(required=False)
@@ -107,6 +122,8 @@ class ProcessSerializer(BaseSerializer):
 
 
 class ProcessDetailSerializer(ProcessSerializer):
+    """The full description of a process with its inputs and outputs."""
+
     inputs = serializers.DictField(child=InputDescriptionSerializer())
     outputs = serializers.DictField(child=OutputDescriptionSerializer())
 
@@ -114,10 +131,14 @@ class ProcessDetailSerializer(ProcessSerializer):
 # the list of the OGC API is one document with links, it is not wrapped as list
 @extend_schema_serializer(many=False)
 class ProcessesSerializer(BaseSerializer):
+    """The processes with the links to page through them."""
+
     processes = ProcessSerializer(many=True)
 
 
 class StatusInfoSerializer(BaseSerializer):
+    """The status of a job. `progress` is only there if the algorithm reports it."""
+
     type = serializers.CharField()
     status = serializers.CharField()
     message = serializers.CharField(required=False)
@@ -136,6 +157,8 @@ class StatusInfoSerializer(BaseSerializer):
 
 @extend_schema_serializer(many=False)
 class JobsSerializer(BaseSerializer):
+    """The jobs with the links to page through them."""
+
     jobs = StatusInfoSerializer(many=True)
 
 
@@ -150,6 +173,10 @@ class ResultsSerializer(serializers.Serializer):
 
 
 class ExceptionDocumentSerializer(OgcApiSerializer):
+    """The answer of an error. An invalid execute request carries its validation errors
+    in `errors`.
+    """
+
     type = serializers.CharField()
     title = serializers.CharField(required=False)
     status = serializers.IntegerField(required=False)
@@ -178,6 +205,16 @@ class ExecuteInputsSerializer(serializers.Serializer):
         }
 
     def input_field(self, input_description: InputDescription) -> serializers.Field:
+        """Builds the field for one input. A choice becomes a choice field, a multiple
+        choice for an input taking several values, anything else the field of its type
+        with the bounds of the schema.
+
+        Args:
+            input_description: The description of the input.
+
+        Returns:
+            The field validating the value and rendering it on the HTML page.
+        """
         schema = input_description.schema
         kwargs = {
             "label": input_description.title,
@@ -212,6 +249,8 @@ class ExecuteInputsSerializer(serializers.Serializer):
 
 
 class ExecuteFormatSerializer(serializers.Serializer):
+    """The format an output is asked for in, one of the media types it is offered in."""
+
     def __init__(self, *args, media_types: list[str], **kwargs):
         self.media_types = media_types
         super().__init__(*args, **kwargs)
@@ -227,6 +266,8 @@ class ExecuteFormatSerializer(serializers.Serializer):
 
 
 class ExecuteOutputSerializer(serializers.Serializer):
+    """One output of the execute request."""
+
     def __init__(self, *args, output_description: OutputDescription, **kwargs):
         self.output_description = output_description
         super().__init__(*args, **kwargs)

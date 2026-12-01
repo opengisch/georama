@@ -54,6 +54,16 @@ class ExecuteMapper(LayerInputMapper):
     def redacted(
         self, job_parameter: QslJobParameterExecuteProcess
     ) -> QslJobParameterExecuteProcess:
+        """A copy of the execute request on the wire to keep on the job record for
+        debugging. The layers carry their sources, credentials included, so the fields QSL
+        names as `redacted_fields` are replaced.
+
+        Args:
+            job_parameter: The execute request as it is sent to QSL.
+
+        Returns:
+            The execute request without secrets.
+        """
         return replace(
             job_parameter,
             inputs=[

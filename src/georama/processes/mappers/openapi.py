@@ -21,6 +21,14 @@ class OpenApiMapper:
 
     @staticmethod
     def restrict_id_parameters(paths: dict, list_path: str, ids: list[str]) -> None:
+        """Offers the given ids as enum on the `id` of every path below the list path, so
+        Swagger shows a dropdown instead of an open field.
+
+        Args:
+            paths: The paths of the OpenAPI document, they are changed in place.
+            list_path: The path of the list, the detail paths start with it.
+            ids: The ids the user may access.
+        """
         # an enum needs at least one value in OpenAPI, without objects the id stays open
         if not ids:
             return
@@ -33,6 +41,17 @@ class OpenApiMapper:
                         parameter["schema"]["enum"] = ids
 
     def map_execution_paths(self, processes: list[Process], responses: dict) -> dict:
+        """Maps each process to its own execution path. OpenAPI matches a concrete path
+        before a templated one, so for this process it wins over the generic `{id}`.
+
+        Args:
+            processes: The executable processes with their `process_detail`.
+            responses: The documented responses of the generic execution, a process
+                answers like any other.
+
+        Returns:
+            The execution paths by their URL.
+        """
         return {
             reverse(
                 f"{central_app_label}:process-execution", kwargs={"pk": process.pk}
