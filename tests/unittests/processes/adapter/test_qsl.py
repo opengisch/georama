@@ -12,6 +12,7 @@ from georama.processes.adapter import qsl
 @pytest.fixture
 def file_downloader_process_description():
     """A process for internal use, Georama calls it itself and never publishes it."""
+    # the internal flag is all it takes to keep the process off the publishing side
     yield ProcessDescription(id="native:filedownloader", title="Download file", internal=True)
 
 
