@@ -60,6 +60,22 @@ def running_buffer_job(buffer_process, user_with_membership_global):
     job.delete()
 
 
+@pytest.fixture
+def anonymous_running_buffer_job(buffer_process):
+    """A buffer job of an anonymous execution the worker is still running."""
+    now = timezone.now()
+    job = Job.objects.create(
+        created_by=None,
+        created_at=now,
+        expires=now + timedelta(days=1),
+        process=buffer_process,
+        job_parameters={"inputs": {"DISTANCE": 10.0}, "outputs": {}},
+        status="running",
+    )
+    yield job
+    job.delete()
+
+
 @pytest.mark.django_db
 class TestJobVisibility:
     def test_job_is_seen_by_its_issuer_and_the_superuser_only(
@@ -93,6 +109,25 @@ class TestJobVisibility:
         client.force_login(admin_user)
         response = client.get("/processes/jobs?f=json")
         assert [job["jobID"] for job in response.json()["jobs"]] == [str(successful_buffer_job.pk)]
+
+    def test_anonymous_job_is_reached_by_its_id_only(
+        self, client, state_queue, anonymous_running_buffer_job, other_user
+    ):
+        state_queue.job_state = JobState(id="job", status=Status.RUNNING)
+
+        # the anonymous client follows its job by the id it got with the execution
+        response = client.get(f"/processes/jobs/{anonymous_running_buffer_job.pk}?f=json")
+        assert response.status_code == 200
+        # but nobody lists jobs without issuer, the id is the only key to them
+        response = client.get("/processes/jobs?f=json")
+        assert response.json()["jobs"] == []
+
+        # whoever knows the id reaches the job, logged in or not
+        client.force_login(other_user)
+        response = client.get(f"/processes/jobs/{anonymous_running_buffer_job.pk}?f=json")
+        assert response.status_code == 200
+        response = client.get("/processes/jobs?f=json")
+        assert response.json()["jobs"] == []
 
 
 @pytest.mark.django_db
@@ -225,3 +260,145 @@ class TestJobOutputDownload:
         response = client.get(f"/processes/jobs/{successful_buffer_job.pk}/results/OUTPUT")
 
         assert response.status_code == 404
+
+
+@pytest.mark.django_db
+class TestJobDismissal:
+    def test_anonymous_job_is_dismissed_by_whoever_knows_its_id(
+        self, client, state_queue, anonymous_running_buffer_job
+    ):
+        # the worker is still busy with the job
+        state_queue.job_state = JobState(id="job", status=Status.RUNNING)
+
+        response = client.delete(f"/processes/jobs/{anonymous_running_buffer_job.pk}?f=json")
+
+        # the answer is the status of the job, dismissed right away
+        assert response.status_code == 200
+        assert response.json()["status"] == "dismissed"
+        assert response.json()["message"] == "The job was dismissed."
+        # the worker was asked to stop it
+        assert state_queue.dismissed == [str(anonymous_running_buffer_job.pk)]
+        # the record doesn't wait for the worker and is not refreshed from it anymore
+        response = client.get(f"/processes/jobs/{anonymous_running_buffer_job.pk}?f=json")
+        assert response.json()["status"] == "dismissed"
+
+    @pytest.mark.parametrize(
+        "dismisser_fixture, status_code",
+        [
+            # the issuer and the superuser may, like they may look at the job
+            ("user_with_membership_global", 200),
+            ("admin_user", 200),
+            # anybody else doesn't even find the job
+            ("other_user", 404),
+            (None, 404),
+        ],
+        ids=["issuer", "superuser", "other user", "anonymous"],
+    )
+    def test_job_of_a_user_is_dismissed_by_issuer_and_superuser_only(
+        self, request, client, state_queue, running_buffer_job, dismisser_fixture, status_code
+    ):
+        state_queue.job_state = JobState(id="job", status=Status.RUNNING)
+        if dismisser_fixture is not None:
+            client.force_login(request.getfixturevalue(dismisser_fixture))
+
+        response = client.delete(f"/processes/jobs/{running_buffer_job.pk}?f=json")
+
+        assert response.status_code == status_code
+
+    def test_running_job_keeps_its_dir_for_the_worker(
+        self,
+        client,
+        state_queue,
+        anonymous_running_buffer_job,
+        process_output_dir,
+        django_capture_on_commit_callbacks,
+    ):
+        state_queue.job_state = JobState(id="job", status=Status.RUNNING)
+        # the worker writes into the dir of the job right now
+        anonymous_running_buffer_job.output_dir.mkdir()
+
+        with django_capture_on_commit_callbacks(execute=True):
+            client.delete(f"/processes/jobs/{anonymous_running_buffer_job.pk}?f=json")
+
+        # pulling the dir away would make the algorithm fail on writing, the worker
+        # removes it itself once it stopped the job
+        assert anonymous_running_buffer_job.output_dir.exists()
+
+    def test_finished_job_loses_its_results_and_files(
+        self,
+        client,
+        state_queue,
+        successful_buffer_job,
+        user_with_membership_global,
+        django_capture_on_commit_callbacks,
+    ):
+        # the worker wrote the files of the job into the dir named by its id
+        successful_buffer_job.output_dir.mkdir()
+        (successful_buffer_job.output_dir / "OUTPUT.geojson").write_text("{}")
+        client.force_login(user_with_membership_global)
+
+        with django_capture_on_commit_callbacks(execute=True):
+            response = client.delete(f"/processes/jobs/{successful_buffer_job.pk}?f=json")
+
+        assert response.json()["status"] == "dismissed"
+        # the worker is done with the job, there is nothing to stop
+        assert state_queue.dismissed == []
+        # the results are gone, the files as well
+        response = client.get(f"/processes/jobs/{successful_buffer_job.pk}/results/OUTPUT")
+        assert response.status_code == 404
+        assert not successful_buffer_job.output_dir.exists()
+
+    def test_dismissing_twice_asks_the_worker_once(
+        self, client, state_queue, anonymous_running_buffer_job
+    ):
+        state_queue.job_state = JobState(id="job", status=Status.RUNNING)
+
+        # a client which didn't get the first answer tries again
+        client.delete(f"/processes/jobs/{anonymous_running_buffer_job.pk}?f=json")
+        response = client.delete(f"/processes/jobs/{anonymous_running_buffer_job.pk}?f=json")
+
+        assert response.status_code == 200
+        assert response.json()["status"] == "dismissed"
+        assert state_queue.dismissed == [str(anonymous_running_buffer_job.pk)]
+
+    @pytest.mark.parametrize(
+        "status, button",
+        [
+            # a job still at work can be stopped
+            ("running", "Stop"),
+            ("accepted", "Stop"),
+            # a finished one can still get rid of its results
+            ("successful", "Dismiss"),
+            ("failed", "Dismiss"),
+        ],
+    )
+    def test_job_page_offers_the_button(
+        self, client, state_queue, anonymous_running_buffer_job, status, button
+    ):
+        anonymous_running_buffer_job.status = status
+        anonymous_running_buffer_job.save()
+        state_queue.job_state = JobState(id="job", status=Status.RUNNING)
+
+        response = client.get(f"/processes/jobs/{anonymous_running_buffer_job.pk}?f=html")
+
+        assert 'hx-delete="/processes/jobs/' in response.content.decode()
+        assert f"</i> {button}" in response.content.decode()
+
+    def test_job_page_swaps_in_the_dismissed_job(
+        self, client, state_queue, anonymous_running_buffer_job
+    ):
+        state_queue.job_state = JobState(id="job", status=Status.RUNNING)
+
+        # the button of the page sends the DELETE with htmx, which asks for HTML
+        response = client.delete(
+            f"/processes/jobs/{anonymous_running_buffer_job.pk}",
+            headers={"Accept": "text/html", "HX-Request": "true"},
+        )
+
+        # the page of the dismissed job comes back, htmx swaps its state in
+        assert response.status_code == 200
+        content = response.content.decode()
+        assert 'id="job-state"' in content
+        assert ">dismissed</span>" in content
+        # a dismissed job offers nothing to stop or dismiss anymore
+        assert "hx-delete" not in content

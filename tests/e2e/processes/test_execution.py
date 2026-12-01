@@ -55,6 +55,27 @@ class TestExecution:
         assert execution_mode == ExecutionMode.SYNC
         assert [layer.name for layer in job_parameter.inputs[0].value] == ["rivers"]
 
+    def test_anonymous_execution_of_a_public_process(
+        self, client, state_queue, buffer_process, buffer_process_description, rivers_process_input
+    ):
+        # the buffer and the rivers are public, nobody is logged in
+        state_queue.process_descriptions = ProcessDescriptions(
+            processes=[buffer_process_description]
+        )
+
+        response = client.post(
+            f"/processes/processes/{buffer_process.algorithm_id}/execution?f=json",
+            {"inputs": {"INPUT": str(rivers_process_input.id), "DISTANCE": 10}},
+            content_type="application/json",
+            headers={"Prefer": "respond-async"},
+        )
+
+        # the job has no issuer, the client follows it with the id from the answer
+        job = Job.objects.get()
+        assert response.status_code == 201
+        assert job.created_by is None
+        assert response.headers["Location"] == f"http://testserver/processes/jobs/{job.pk}"
+
     def test_job_keeps_the_request_without_credentials(
         self,
         client,

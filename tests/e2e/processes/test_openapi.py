@@ -72,13 +72,18 @@ class TestLanding:
 
 @pytest.mark.django_db
 class TestConformance:
-    def test_conforms_to_openapi(self, client):
+    @pytest.mark.parametrize(
+        "conformance_class",
+        [
+            "http://www.opengis.net/spec/ogcapi-processes-1/1.0/conf/oas30",
+            # jobs can be dismissed with DELETE
+            "http://www.opengis.net/spec/ogcapi-processes-1/1.0/conf/dismiss",
+        ],
+    )
+    def test_conforms_to(self, client, conformance_class):
         response = client.get("/processes/conformance?f=json")
 
-        assert (
-            "http://www.opengis.net/spec/ogcapi-processes-1/1.0/conf/oas30"
-            in response.json()["conformsTo"]
-        )
+        assert conformance_class in response.json()["conformsTo"]
 
 
 @pytest.mark.django_db
@@ -181,8 +186,14 @@ class TestOpenApiDocument:
             ("/processes/processes/{processID}", "get", "404", "ExceptionDocument"),
             ("/processes/processes/{processID}/execution", "post", "201", "StatusInfo"),
             ("/processes/processes/{processID}/execution", "post", "400", "ExceptionDocument"),
+            # too many executions or unfinished jobs, and too little space for the outputs
+            ("/processes/processes/{processID}/execution", "post", "429", "ExceptionDocument"),
+            ("/processes/processes/{processID}/execution", "post", "503", "ExceptionDocument"),
             ("/processes/jobs", "get", "200", "Jobs"),
             ("/processes/jobs/{jobId}", "get", "200", "StatusInfo"),
+            # dismissing answers with the status of the dismissed job
+            ("/processes/jobs/{jobId}", "delete", "200", "StatusInfo"),
+            ("/processes/jobs/{jobId}", "delete", "404", "ExceptionDocument"),
             ("/processes/jobs/{jobId}/results", "get", "404", "ExceptionDocument"),
         ],
     )

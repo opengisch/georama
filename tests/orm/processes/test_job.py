@@ -29,6 +29,13 @@ class TestJobApplyState:
                 None,
                 True,
             ),
+            # the worker canceled the job because somebody dismissed it
+            (
+                JobState(id="job", status=Status.DISMISSED, message="The job was dismissed."),
+                StatusCode.DISMISSED,
+                None,
+                True,
+            ),
         ],
     )
     def test_state_of_the_worker(self, job_state, status, progress, finished):
@@ -91,6 +98,111 @@ class TestJobApplyState:
         # the job was updated, but it still finished at the first poll
         assert job.finished == first_poll
         assert job.updated == second_poll
+
+
+class TestJobDismiss:
+    def test_running_job(self):
+        job = Job(process=Process(algorithm_id="native:buffer"), status="running", progress=40)
+
+        job.dismiss()
+
+        assert job.status == StatusCode.DISMISSED
+        assert job.message == "The job was dismissed."
+        # it ends now, the worker stops it a moment later
+        assert job.finished == job.updated
+
+    def test_successful_job_drops_its_result(self):
+        finished = timezone.now() - timedelta(hours=1)
+        job = Job(
+            process=Process(algorithm_id="native:buffer"),
+            status="successful",
+            finished=finished,
+            job_result={
+                "outputs": [
+                    {
+                        "id": "OUTPUT",
+                        "value": {"href": "job/OUTPUT.geojson", "type": "application/geo+json"},
+                    }
+                ],
+                "log": "",
+            },
+        )
+
+        job.dismiss()
+
+        assert job.status == StatusCode.DISMISSED
+        # a dismissed job offers nothing to download anymore
+        assert job.job_result is None
+        assert job.reference("OUTPUT") is None
+        # but it finished when it finished, an hour ago
+        assert job.finished == finished
+
+
+@pytest.mark.django_db
+class TestJobManagerUnfinished:
+    def test_queued_and_running_jobs_of_the_issuer(
+        self, buffer_process, user_with_membership_global, admin_user
+    ):
+        now = timezone.now()
+        # the user has a queued and a running job
+        queued_job = Job.objects.create(
+            created_by=user_with_membership_global,
+            created_at=now,
+            expires=now + timedelta(days=1),
+            process=buffer_process,
+            job_parameters={"inputs": {}, "outputs": {}},
+            status="accepted",
+        )
+        running_job = Job.objects.create(
+            created_by=user_with_membership_global,
+            created_at=now,
+            expires=now + timedelta(days=1),
+            process=buffer_process,
+            job_parameters={"inputs": {}, "outputs": {}},
+            status="running",
+        )
+        # a finished one doesn't occupy a worker
+        Job.objects.create(
+            created_by=user_with_membership_global,
+            created_at=now,
+            expires=now + timedelta(days=1),
+            process=buffer_process,
+            job_parameters={"inputs": {}, "outputs": {}},
+            status="successful",
+        )
+        # an expired one is gone for the workers as well, only the housekeeping is late
+        Job.objects.create(
+            created_by=user_with_membership_global,
+            created_at=now - timedelta(days=2),
+            expires=now - timedelta(days=1),
+            process=buffer_process,
+            job_parameters={"inputs": {}, "outputs": {}},
+            status="running",
+        )
+        # the jobs of somebody else and of anonymous executions are theirs
+        Job.objects.create(
+            created_by=admin_user,
+            created_at=now,
+            expires=now + timedelta(days=1),
+            process=buffer_process,
+            job_parameters={"inputs": {}, "outputs": {}},
+            status="running",
+        )
+        anonymous_job = Job.objects.create(
+            created_by=None,
+            created_at=now,
+            expires=now + timedelta(days=1),
+            process=buffer_process,
+            job_parameters={"inputs": {}, "outputs": {}},
+            status="running",
+        )
+
+        assert set(Job.objects.unfinished(user_with_membership_global)) == {
+            queued_job,
+            running_job,
+        }
+        # all anonymous executions count as one issuer
+        assert list(Job.objects.unfinished(None)) == [anonymous_job]
 
 
 class TestJobReferencePath:

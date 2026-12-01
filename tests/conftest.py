@@ -538,7 +538,9 @@ def crs_factory():
 
 @pytest.fixture(autouse=True)
 def empty_cache():
-    """The counters of failed logins live in the cache, every test starts without any."""
+    """The counters of failed logins and of executions live in the cache, every test
+    starts without any.
+    """
     cache.clear()
     yield
     cache.clear()
@@ -593,7 +595,8 @@ def qsl_job_layer():
 def state_queue(monkeypatch):
     """Replaces the state queue of the process-workers. The test sets what the workers
     serve via `state_queue.process_descriptions` and the state the job is read back with
-    via `state_queue.job_state`, the submitted jobs are collected in `state_queue.submitted`.
+    via `state_queue.job_state`, the submitted jobs are collected in `state_queue.submitted`
+    and the dismissed ones in `state_queue.dismissed`.
     """
 
     class StateQueue:
@@ -603,6 +606,8 @@ def state_queue(monkeypatch):
         def __init__(self):
             # each as (job id, job parameter, execution mode)
             self.submitted = []
+            # the job ids
+            self.dismissed = []
 
     queue = StateQueue()
 
@@ -618,10 +623,15 @@ def state_queue(monkeypatch):
     async def wait(job_id, to):
         return queue.job_state
 
+    async def dismiss(job_id):
+        queue.dismissed.append(job_id)
+        return queue.job_state
+
     monkeypatch.setattr(qsl_redis_state_queue, "process_descriptions", process_descriptions)
     monkeypatch.setattr(qsl_redis_state_queue, "submit", submit)
     monkeypatch.setattr(qsl_redis_state_queue, "state", state)
     monkeypatch.setattr(qsl_redis_state_queue, "wait", wait)
+    monkeypatch.setattr(qsl_redis_state_queue, "dismiss", dismiss)
     yield queue
 
 
