@@ -10,7 +10,8 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django_filters.rest_framework import DjangoFilterBackend
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from qgis_server_light.interface.job.common.input import ExecutionMode
 from qgis_server_light.interface.job.process.description import ProcessDescriptions
 from rest_framework import filters, renderers, status
@@ -80,6 +81,7 @@ class LandingView(APIView):
     renderer_classes = [renderers.JSONRenderer, renderers.TemplateHTMLRenderer]
     template_name = "processes/drf/landing.html"
 
+    @extend_schema(responses=LandingSerializer)
     def get(self, request, *args, **kwargs):
         context = {
             "view": self,
@@ -103,6 +105,20 @@ class LandingView(APIView):
                         href=f"{request.build_absolute_uri(reverse('processes:api-landing'))}?f=html",
                         href_lang="en",
                         title=_("This document as HTML"),
+                    ),
+                    Link(
+                        type="application/vnd.oai.openapi+json;version=3.0",
+                        rel="service-desc",
+                        href=f"{request.build_absolute_uri(reverse('processes:schema'))}?f=json",
+                        href_lang="en",
+                        title=_("The API definition as OpenAPI"),
+                    ),
+                    Link(
+                        type="text/html",
+                        rel="service-doc",
+                        href=request.build_absolute_uri(reverse("processes:swagger")),
+                        href_lang="en",
+                        title=_("The API documentation"),
                     ),
                     Link(
                         type="application/json",
@@ -139,6 +155,7 @@ class ConformanceView(APIView):
     renderer_classes = [renderers.JSONRenderer, renderers.TemplateHTMLRenderer]
     template_name = "processes/drf/conformance.html"
 
+    @extend_schema(responses=ConformanceSerializer)
     def get(self, request, *args, **kwargs):
         context = {
             "view": self,
@@ -152,6 +169,7 @@ class ConformanceView(APIView):
                     "http://www.opengis.net/spec/ogcapi-processes-1/1.0/conf/ogc-process-description",
                     "http://www.opengis.net/spec/ogcapi-processes-1/1.0/conf/json",
                     "http://www.opengis.net/spec/ogcapi-processes-1/1.0/conf/job-list",
+                    "http://www.opengis.net/spec/ogcapi-processes-1/1.0/conf/oas30",
                 ]
             ),
         }
@@ -470,12 +488,27 @@ class ProcessViewSet(
         queryset = await super().afilter_queryset(queryset)
         return queryset.filter(algorithm_id__in=await qsl.served_algorithm_ids())
 
+    async def aexecutable_processes(self) -> list[Process]:
+        processes = await (await self.afilter_queryset(self.get_queryset())).adescribed()
+        process_description_mapper = ProcessDescriptionMapper(
+            self.request.build_absolute_uri, await self.aprocess_inputs()
+        )
+        for process in processes:
+            process.process_detail = process_description_mapper.map_process_detail(process)
+        return processes
+
+    # only to carry the schema, `extend_schema_view` doesn't know the `alist` of adrf
+    @extend_schema(responses=ProcessesSerializer)
+    async def alist(self, request: GeoramaDrfRequest, *args, **kwargs):
+        return await super().alist(request, *args, **kwargs)
+
     def list_data(self, objects: list[Process], links: list[Link]) -> dict:
         # the list shows no inputs, so no process inputs are offered
         process_description_mapper = ProcessDescriptionMapper(self.request.build_absolute_uri, [])
         processes = [process_description_mapper.map_process(process) for process in objects]
         return ProcessesSerializer(Processes(processes=processes, links=links)).data
 
+    @extend_schema(responses={200: ProcessDetailSerializer, 404: ExceptionDocumentSerializer})
     async def aretrieve(self, request: GeoramaDrfRequest, *args, **kwargs):
         if request.accepted_renderer.format == "html":
             return await super().aretrieve(request, *args, **kwargs)
@@ -483,6 +516,31 @@ class ProcessViewSet(
         process = await self.aget_object()
         return Response(ProcessDetailSerializer(process.process_detail).data)
 
+    @extend_schema(
+        methods=["GET"],
+        description="The page to execute the process, only as HTML.",
+        responses={(200, "text/html"): OpenApiTypes.STR},
+    )
+    @extend_schema(
+        methods=["POST"],
+        description="The inputs differ per process, each process has its own execution path "
+        "with the execute request it accepts.",
+        request=OpenApiTypes.OBJECT,
+        responses={
+            200: OpenApiResponse(
+                OpenApiTypes.OBJECT,
+                description="The results of the synchronous execution, by output id.",
+            ),
+            201: OpenApiResponse(
+                StatusInfoSerializer,
+                description="The status of the job, asked for with `Prefer: respond-async` "
+                "or not finished in time.",
+            ),
+            400: ExceptionDocumentSerializer,
+            404: ExceptionDocumentSerializer,
+            500: ExceptionDocumentSerializer,
+        },
+    )
     @action(detail=True, methods=["get", "post"], url_name="execution", url_path="execution")
     async def execution(self, request: GeoramaDrfRequest, *args, **kwargs):
         context = await self._prepare_single_context()
@@ -744,11 +802,17 @@ class JobViewSet(OgcApiExceptionMixin, OgcApiListMixin, GeoramaObjPermViewSetRea
         job.apply_state(await qsl.job_state(str(job.id)))
         await job.asave()
 
+    # only to carry the schema, `extend_schema_view` doesn't know the `alist` of adrf
+    @extend_schema(responses=JobsSerializer)
+    async def alist(self, request: GeoramaDrfRequest, *args, **kwargs):
+        return await super().alist(request, *args, **kwargs)
+
     def list_data(self, objects: list[Job], links: list[Link]) -> dict:
         job_mapper = JobMapper(self.request.build_absolute_uri)
         jobs = [job_mapper.map_status_info(job) for job in objects]
         return JobsSerializer(Jobs(jobs=jobs, links=links)).data
 
+    @extend_schema(responses={200: StatusInfoSerializer, 404: ExceptionDocumentSerializer})
     async def aretrieve(self, request: GeoramaDrfRequest, *args, **kwargs):
         if request.accepted_renderer.format == "html":
             return await super().aretrieve(request, *args, **kwargs)
@@ -758,6 +822,16 @@ class JobViewSet(OgcApiExceptionMixin, OgcApiListMixin, GeoramaObjPermViewSetRea
             StatusInfoSerializer(JobMapper(request.build_absolute_uri).map_status_info(job)).data
         )
 
+    @extend_schema(
+        responses={
+            200: OpenApiResponse(
+                OpenApiTypes.OBJECT,
+                description="The results by output id, a literal value or the link to a file.",
+            ),
+            404: ExceptionDocumentSerializer,
+            500: ExceptionDocumentSerializer,
+        }
+    )
     @action(detail=True, methods=["get"], url_name="results")
     async def results(self, request: GeoramaDrfRequest, *args, **kwargs):
         if request.accepted_renderer.format == "html":
@@ -780,6 +854,16 @@ class JobViewSet(OgcApiExceptionMixin, OgcApiListMixin, GeoramaObjPermViewSetRea
             )
         )
 
+    # drf-spectacular names by the path without its parameters, that is the one of `results`
+    @extend_schema(
+        operation_id="jobs_results_output_retrieve",
+        responses={
+            (200, "application/octet-stream"): OpenApiResponse(
+                OpenApiTypes.BINARY, description="The file of the output."
+            ),
+            404: ExceptionDocumentSerializer,
+        },
+    )
     @action(
         detail=True,
         methods=["get"],

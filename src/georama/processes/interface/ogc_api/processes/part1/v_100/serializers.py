@@ -1,6 +1,7 @@
 from collections.abc import Mapping
 
 from django.utils.translation import gettext_lazy as _
+from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 from rest_framework.utils import html
 
@@ -17,6 +18,8 @@ from georama.processes.interface.ogc_api.processes.part1.v_100.main import (
 )
 
 
+# the docstring below is for developers, drf-spectacular would show it on every component
+@extend_schema_serializer(description="")
 class OgcApiSerializer(serializers.Serializer):
     """A serializer for the OGC API - Processes documents. Optional values which are not
     set are left out instead of being written as `null`, the specification types them
@@ -108,6 +111,8 @@ class ProcessDetailSerializer(ProcessSerializer):
     outputs = serializers.DictField(child=OutputDescriptionSerializer())
 
 
+# the list of the OGC API is one document with links, it is not wrapped as list
+@extend_schema_serializer(many=False)
 class ProcessesSerializer(BaseSerializer):
     processes = ProcessSerializer(many=True)
 
@@ -129,6 +134,7 @@ class StatusInfoSerializer(BaseSerializer):
         return fields
 
 
+@extend_schema_serializer(many=False)
 class JobsSerializer(BaseSerializer):
     jobs = StatusInfoSerializer(many=True)
 

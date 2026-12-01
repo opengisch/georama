@@ -508,7 +508,10 @@ class Base(Configuration):
             ],
             "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.LimitOffsetPagination",
             "PAGE_SIZE": 10,
-            "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+            "DEFAULT_SCHEMA_CLASS": "georama.core.common.schema.GeoramaAutoSchema",
+            "DEFAULT_CONTENT_NEGOTIATION_CLASS": (
+                "georama.core.common.negotiation.GeoramaContentNegotiation"
+            ),
             "DEFAULT_FILTER_BACKENDS": [
                 "django_filters.rest_framework.DjangoFilterBackend",
             ],
@@ -525,6 +528,10 @@ class Base(Configuration):
         # original_request will be None.
         # interface: request = build_mock_request(method, path, view, original_request, **kwargs)
         "GET_MOCK_REQUEST": "georama.core.common.api.build_mock_request",
+        # served from the installed sidecar, `latest` from the CDN broke Redoc with 3.x
+        "SWAGGER_UI_DIST": "SIDECAR",
+        "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
+        "REDOC_DIST": "SIDECAR",
     }
 
     ##############

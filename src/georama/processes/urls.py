@@ -28,10 +28,42 @@ router.register(r"processes", ProcessViewSet, basename="process")
 router.register(r"jobs", JobViewSet, basename="job")
 router.register(r"process_inputs", ProcessInputViewSet, basename="process-input")
 
-urlpatterns = [
+# the OGC API itself, it is what the public schema describes
+api_urlpatterns = [
     path("", include(router.urls)),
     path("", LandingView.as_view(), name="api-landing"),
     path("conformance/", ConformanceView.as_view(), name="api-conformance"),
+]
+
+urlpatterns = [
+    *api_urlpatterns,
+    path(
+        "schema/",
+        views.SpectacularAPIView.as_view(
+            urlconf=api_urlpatterns,
+            custom_settings={
+                "TITLE": _("OGC API Processes app of Georama."),
+                "SCHEMA_PATH_PREFIX": "",
+                "SCHEMA_PATH_PREFIX_INSERT": "processes",
+                # the processes are only known at runtime, they are added per request
+                "POSTPROCESSING_HOOKS": [
+                    "drf_spectacular.hooks.postprocess_schema_enums",
+                    "georama.processes.api.schema.postprocess_accessible_paths",
+                ],
+            },
+        ),
+        name="schema",
+    ),
+    path(
+        "schema/swagger/",
+        views.SpectacularSwaggerView.as_view(url_name="processes:schema"),
+        name="swagger",
+    ),
+    path(
+        "schema/redoc/",
+        views.SpectacularRedocView.as_view(url_name="processes:schema"),
+        name="redoc",
+    ),
     path("manage/", include(management_router.urls)),
     path(
         "manage/schema/",
@@ -43,16 +75,16 @@ urlpatterns = [
                 "SCHEMA_PATH_PREFIX_INSERT": "processes/manage",
             },
         ),
-        name="schema",
+        name="manage-schema",
     ),
     path(
         "manage/schema/swagger/",
-        views.SpectacularSwaggerView.as_view(url_name="processes:schema"),
-        name="swagger",
+        views.SpectacularSwaggerView.as_view(url_name="processes:manage-schema"),
+        name="manage-swagger",
     ),
     path(
         "manage/schema/redoc/",
-        views.SpectacularRedocView.as_view(url_name="processes:schema"),
-        name="redoc",
+        views.SpectacularRedocView.as_view(url_name="processes:manage-schema"),
+        name="manage-redoc",
     ),
 ]
