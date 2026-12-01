@@ -618,7 +618,8 @@ class ProcessViewSet(
         # Georama runs in autocommit, the row is committed when `acreate` returns. So the
         # job is only submitted afterwards and a worker never sees a job without its row.
         job = await Job.objects.acreate(
-            created_by=request.user,
+            # an anonymous execution has no issuer, its job id is the only key to it
+            created_by=request.user if request.user.is_authenticated else None,
             created_at=created_at,
             expires=created_at + Config().job_expire,
             process=process,
@@ -843,8 +844,14 @@ class JobViewSet(OgcApiExceptionMixin, OgcApiListMixin, GeoramaObjPermViewSetRea
         if self.request.user.is_superuser:
             return queryset
         if self.request.user.is_authenticated:
-            return queryset.filter(created_by=self.request.user)
-        return queryset.none()
+            issued = queryset.filter(created_by=self.request.user)
+        else:
+            issued = queryset.none()
+        if self.detail:
+            # a job of an anonymous execution has no issuer, its id is the key: whoever
+            # knows it may follow the job, but it never shows up in a list
+            return issued | queryset.filter(created_by__isnull=True)
+        return issued
 
     async def aprepare_page(self, page) -> list[Job]:
         jobs = [job async for job in page]

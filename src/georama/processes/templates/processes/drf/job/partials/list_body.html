@@ -10,7 +10,11 @@
     {{ item.title }}
 {% endblock %}
 {% block list_item_name %}
-    {{ item.created_at }} {% trans 'by' %} {{ item.created_by }}
+    {{ item.created_at }}
+    {% if user.is_superuser %}
+        {# only a superuser sees jobs of others, including the anonymous ones #}
+        {% trans 'by' %} {{ item.created_by|default:_('anonymous') }}
+    {% endif %}
 {% endblock %}
 
 {% block list_item_image %}

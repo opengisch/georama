@@ -40,7 +40,16 @@ class Job(models.Model):
         default=uuid.uuid4,
         help_text=_("Identifier of the job, also used as job id in QGIS-Server-Light."),
     )
-    created_by = models.ForeignKey(User, on_delete=models.CASCADE)
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        help_text=_(
+            "The issuer of the job, empty for an anonymous execution of a public process. "
+            "Such a job is reachable for everyone who knows its id."
+        ),
+    )
     created_at = models.DateTimeField(auto_created=True)
     process = models.ForeignKey("Process", on_delete=models.CASCADE)
     job_parameters = models.JSONField(
