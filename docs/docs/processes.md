@@ -46,7 +46,8 @@ geometry type.
 can be executed by everybody, otherwise the *execute* permission on the process is
 needed. A public process input can be used by everybody, otherwise the *use as process
 input* permission is needed. A job belongs to the user who executed it, only they (and
-superusers) see it.
+superusers) see it. A job executed anonymously belongs to nobody, it doesn't show up in
+any list and whoever knows its id sees it.
 
 ## Endpoints
 
@@ -143,7 +144,9 @@ The process workers limit each job on their own, configured on the
 | `QSL_PROCESS_MAX_FEATURES`    | Features a vector layer input may have, `1000000` by default.                                               |
 | `QSL_PROCESS_WORKER_ONCE`     | `1` (the default): the worker starts fresh after every job, so no job sees what the one before left behind. |
 
-`0` switches a limit off. A job stopped by a limit fails with the reason as message.
+`0` switches a limit off. A job stopped by a limit fails with the reason as message. How
+the workers watch their jobs is described in the
+[worker documentation of QGIS-Server-Light](https://github.com/opengisch/qgis-server-light/blob/main/docs/src/usage.worker.cli.md#limits-of-a-process-job).
 
 **Limits per client and attribution.** Georama doesn't limit per IP address and doesn't
 record who executed an anonymous job, such a job has no issuer. Behind a proxy, all

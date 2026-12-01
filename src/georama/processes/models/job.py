@@ -197,6 +197,10 @@ class Job(models.Model):
         return Config().output_dir / str(self.id)
 
     def remove_outputs(self):
+        """Removes the files the process-worker wrote for the job, once the transaction
+        around it is committed. Deleting the job and dismissing a finished one both need
+        it, so it lives here and not in the signal handler.
+        """
         output_dir = self.output_dir
         # a rolled back transaction keeps the files
         transaction.on_commit(lambda: shutil.rmtree(output_dir, ignore_errors=True))

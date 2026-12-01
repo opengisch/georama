@@ -19,11 +19,13 @@ class ExecuteRateThrottle(SimpleRateThrottle):
         super().__init__()
 
     def get_rate(self) -> str | None:
+        # `None` switches the throttle off, the REST framework then lets every request pass
         if self.is_anonymous:
             return Config().anonymous_execute_rate
         return Config().user_execute_rate
 
     def get_cache_key(self, request, view) -> str:
+        # the key names the counter, so all anonymous clients end up on the same one
         return self.cache_format % {
             "scope": self.scope,
             "ident": "anonymous" if self.is_anonymous else request.user.pk,

@@ -686,6 +686,8 @@ class ProcessViewSet(
         return super().get_throttles()
 
     def throttled(self, request: GeoramaDrfRequest, wait: float | None):
+        # the REST framework would answer with its own `{"detail": ...}`, an OGC API
+        # client expects an exception document, `wait` ends up as `Retry-After`
         raise OgcApiException(
             ExceptionDocument(
                 type=ExceptionType.ABOUT_BLANK,
@@ -1034,6 +1036,10 @@ class JobViewSet(
         responses={200: StatusInfoSerializer, 404: ExceptionDocumentSerializer},
     )
     async def adestroy(self, request: GeoramaDrfRequest, *args, **kwargs):
+        """Dismisses the job instead of deleting it, the record stays until it expires so
+        the client still finds out what became of its job. Dismissing twice does no harm,
+        a finished job is never sent to QSL.
+        """
         job = await self.aget_object()
         if job.is_finished:
             # `on_commit` inside is only allowed in a sync context
