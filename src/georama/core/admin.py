@@ -23,6 +23,10 @@ class MembershipForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if "organisation" in self.fields:
             self.fields["organisation"].empty_label = "GLOBAL"
+        if not self.instance._state.adding:
+            for name in ("organisation", "user"):
+                if name in self.fields:
+                    self.fields[name].disabled = True
 
     def has_changed(self):
         # New memberships submitted via "Add row" are always considered changed,
@@ -113,17 +117,18 @@ class DjangoGroupAdmin(BaseGroupAdmin, ModelAdmin):
 
 @admin.register(Membership)
 class MembershipAdmin(OrganisationalModelAdmin):
+    fields = ("id", "user", "organisation", "is_active")
     list_display = ("user", "organisation", "is_active")
     list_editable = ("is_active",)
     list_filter = ("is_active",)
+    list_filter_sheet = False
     autocomplete_fields = ("user",)
     list_select_related = ("user", "organisation")
     ordering = ("is_active", "organisation__name", "user__username")
     search_fields = ("user__username", "user__email", "organisation__name")
     actions = ("activate_memberships", "deactivate_memberships")
     form = MembershipForm
-    readonly_fields = ("id",)
-    list_filter_sheet = False
+    empty_value_display = "GLOBAL"
 
     @admin.action(description=_("Activate selected memberships"))
     def activate_memberships(self, request, queryset):
@@ -134,6 +139,11 @@ class MembershipAdmin(OrganisationalModelAdmin):
     def deactivate_memberships(self, request, queryset):
         updated = queryset.update(is_active=False)
         self.message_user(request, _("%(count)d membership(s) deactivated.") % {"count": updated})
+
+    def get_readonly_fields(self, request, obj):
+        if obj:
+            return ("id", "organisation", "user")
+        return ("id",)
 
 
 @admin.register(Organisation)
