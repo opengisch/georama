@@ -106,6 +106,30 @@ need the directory the process workers write to, mounted at
 Where the workers write is described in the
 [worker documentation of QGIS-Server-Light](https://github.com/opengisch/qgis-server-light/blob/main/docs/src/usage.worker.cli.md).
 
+## Limits
+
+Making a process public opens the process workers to everybody. Georama refuses an
+execution when one of these limits is reached:
+
+| Setting                                    | What it limits                                                                                                                       | Answer                 |
+|--------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------|------------------------|
+| `GEORAMA_PROCESSES_ANONYMOUS_EXECUTE_RATE` | Executions of all anonymous clients together per time window, e.g. `60/hour` (the default). Empty means no limit.                   | `429` with `Retry-After` |
+| `GEORAMA_PROCESSES_USER_EXECUTE_RATE`      | Executions of each user per time window, no limit by default.                                                                        | `429` with `Retry-After` |
+| `GEORAMA_PROCESSES_MAX_UNFINISHED_JOBS`    | Jobs a user may have queued or running at the same time, `5` by default. All anonymous executions together count as one user.       | `429` with `Retry-After` |
+| `GEORAMA_PROCESSES_OUTPUT_MIN_FREE_SPACE`  | Megabytes which have to be free in `GEORAMA_PROCESSES_OUTPUT_DIR`, `1024` by default. Below, no execution is accepted and Georama logs a warning. | `503`                  |
+
+The executions are counted in the cache of Django. Without a cache configured, every
+Georama process counts on its own, so with several processes the effective rate is a
+multiple of the setting.
+
+**Limits per client and attribution.** Georama doesn't limit per IP address and doesn't
+record who executed an anonymous job, such a job has no issuer. Behind a proxy, all
+clients share the IP address of the proxy, and between the client and Georama there may
+be further layers (load balancers, gateways, CDNs) Georama knows nothing about. Limiting
+and tracking single clients is therefore the responsibility of the network
+infrastructure in front of Georama, which sees the real address of the client. It also
+settles the privacy questions of logging these addresses.
+
 ## OpenAPI
 
 `schema/?f=json` is the OpenAPI 3.0 definition of the processes API, linked from the

@@ -1,3 +1,6 @@
+import logging
+import shutil
+from math import ceil
 from operator import attrgetter
 
 from adrf.mixins import get_data
@@ -49,6 +52,7 @@ from georama.processes.api.serializers import (
     ProcessSerializer,
     PublishFromDatasourceInput,
 )
+from georama.processes.api.throttling import ExecuteRateThrottle
 from georama.processes.interface.ogc_api.processes.part1.v_100.main import (
     Conformance,
     ExceptionDocument,
@@ -77,6 +81,8 @@ from georama.processes.models.job import Job
 from georama.processes.models.process import Process
 from georama.processes.models.process_input import ProcessInput
 from georama.processes.processes_config import Config
+
+log = logging.getLogger(__name__)
 
 User = get_user_model()
 
@@ -420,6 +426,7 @@ class OgcApiExceptionMixin:
             return Response(
                 ExceptionDocumentSerializer(exception_document).data,
                 status=exception_document.status,
+                headers={"Retry-After": str(ceil(exc.wait))} if exc.wait else None,
             )
         return super().handle_exception(exc)
 
@@ -589,7 +596,16 @@ class ProcessViewSet(
             ),
             400: ExceptionDocumentSerializer,
             404: ExceptionDocumentSerializer,
+            429: OpenApiResponse(
+                ExceptionDocumentSerializer,
+                description="Too many executions or too many unfinished jobs, `Retry-After` "
+                "tells when to try again.",
+            ),
             500: ExceptionDocumentSerializer,
+            503: OpenApiResponse(
+                ExceptionDocumentSerializer,
+                description="Not enough space left for the outputs of a job.",
+            ),
         },
     )
     @action(detail=True, methods=["get", "post"], url_name="execution", url_path="execution")
@@ -620,6 +636,10 @@ class ProcessViewSet(
                 )
             )
 
+        # an anonymous execution has no issuer, its job id is the only key to it
+        issuer = request.user if request.user.is_authenticated else None
+        await self.aensure_unfinished_jobs_below_limit(issuer)
+        self.ensure_free_output_space()
         execute_mapper = ExecuteMapper(await self.aprocess_inputs())
         job_parameter = await execute_mapper.amap_execute(
             process.process_description, serializer.save()
@@ -628,8 +648,7 @@ class ProcessViewSet(
         # Georama runs in autocommit, the row is committed when `acreate` returns. So the
         # job is only submitted afterwards and a worker never sees a job without its row.
         job = await Job.objects.acreate(
-            # an anonymous execution has no issuer, its job id is the only key to it
-            created_by=request.user if request.user.is_authenticated else None,
+            created_by=issuer,
             created_at=created_at,
             expires=created_at + Config().job_expire,
             process=process,
@@ -657,6 +676,79 @@ class ProcessViewSet(
             raise self.job_results_failed(job)
         # the job did not finish in time, the client continues as if it asked for async
         return self.job_status_response(request, job)
+
+    def get_throttles(self):
+        # only executing counts, describing and the form of the HTML page are free
+        if self.action == "execution" and self.request.method == "POST":
+            return [ExecuteRateThrottle(self.request)]
+        return super().get_throttles()
+
+    def throttled(self, request: GeoramaDrfRequest, wait: float | None):
+        raise OgcApiException(
+            ExceptionDocument(
+                type=ExceptionType.ABOUT_BLANK,
+                title="Too Many Requests",
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=_("Too many executions, please try again later."),
+            ),
+            wait=wait,
+        )
+
+    @staticmethod
+    async def aensure_unfinished_jobs_below_limit(issuer: User | None):
+        """Refuses an execution while the issuer has as many jobs queued or running as
+        `PROCESSES_MAX_UNFINISHED_JOBS` allows, so nobody fills the queue or occupies every
+        process-worker alone. All anonymous executions count as one issuer.
+
+        Args:
+            issuer: The user executing, `None` for an anonymous execution.
+
+        Raises:
+            OgcApiException: With 429 if the limit is reached.
+        """
+        unfinished_jobs = 0
+        async for job in Job.objects.unfinished(issuer):
+            # an asynchronous job nobody follows would count until it expires otherwise
+            await JobViewSet.arefresh_state(job)
+            unfinished_jobs += not job.is_finished
+        if unfinished_jobs >= Config().max_unfinished_jobs:
+            raise OgcApiException(
+                ExceptionDocument(
+                    type=ExceptionType.ABOUT_BLANK,
+                    title="Too Many Requests",
+                    status=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail=_(
+                        "Too many jobs are queued or running, please wait until one of "
+                        "them finished."
+                    ),
+                ),
+                wait=Config().job_poll_interval,
+            )
+
+    @staticmethod
+    def ensure_free_output_space():
+        """Refuses an execution while the output dir is running out of space, the outputs
+        of every job land there until they expire.
+
+        Raises:
+            OgcApiException: With 503 if less than `PROCESSES_OUTPUT_MIN_FREE_SPACE` is free.
+        """
+        output_dir = Config().output_dir
+        # the process-workers create the dir with the first output, until then nothing is
+        # written there which could fill it
+        if not output_dir.is_dir():
+            return
+        if shutil.disk_usage(output_dir).free < Config().output_min_free_space:
+            # the operator has to act, the client can only wait for expired jobs to go
+            log.warning("The output dir %s is running out of space.", output_dir)
+            raise OgcApiException(
+                ExceptionDocument(
+                    type=ExceptionType.ABOUT_BLANK,
+                    title="Service Unavailable",
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail=_("There is not enough space left for the outputs of a job."),
+                )
+            )
 
     @staticmethod
     def prefers_async(request: GeoramaDrfRequest) -> bool:

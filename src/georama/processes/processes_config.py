@@ -28,6 +28,28 @@ class Config:
         return Path(settings.PROCESSES_OUTPUT_DIR)
 
     @property
+    def anonymous_execute_rate(self) -> str | None:
+        """Executions of all anonymous clients together per time window, `None` is no
+        limit.
+        """
+        return settings.PROCESSES_ANONYMOUS_EXECUTE_RATE or None
+
+    @property
+    def user_execute_rate(self) -> str | None:
+        """Executions of a user per time window, `None` is no limit."""
+        return settings.PROCESSES_USER_EXECUTE_RATE or None
+
+    @property
+    def max_unfinished_jobs(self) -> int:
+        """Jobs an issuer may have queued or running at the same time."""
+        return settings.PROCESSES_MAX_UNFINISHED_JOBS
+
+    @property
+    def output_min_free_space(self) -> int:
+        """Bytes which have to be free in the output dir to accept an execution."""
+        return settings.PROCESSES_OUTPUT_MIN_FREE_SPACE * 1024 * 1024
+
+    @property
     def landing_description(self) -> str:
         """The description of the landing page."""
         return settings.PROCESSES_LANDING_DESCRIPTION

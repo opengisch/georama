@@ -615,6 +615,17 @@ class Base(Configuration):
     # the dir the process-workers write the job outputs to (QSL_PROCESS_OUTPUT_DIR), shared
     # with Georama so it can serve the files
     PROCESSES_OUTPUT_DIR = values.Value("/io/process_output", environ_prefix=GEORAMA_ENV_PREFIX)
+    # executions per time window in the notation of the REST framework (`60/hour`), all
+    # anonymous clients share one counter, users have one each. Empty means no limit.
+    # Limits per ip are left to the security layer in front of Georama: behind a proxy all
+    # clients share its ip.
+    PROCESSES_ANONYMOUS_EXECUTE_RATE = values.Value("60/hour", environ_prefix=GEORAMA_ENV_PREFIX)
+    PROCESSES_USER_EXECUTE_RATE = values.Value("", environ_prefix=GEORAMA_ENV_PREFIX)
+    # jobs an issuer may have queued or running at the same time, all anonymous executions
+    # together count as one issuer
+    PROCESSES_MAX_UNFINISHED_JOBS = values.IntegerValue(5, environ_prefix=GEORAMA_ENV_PREFIX)
+    # megabytes which have to be free in PROCESSES_OUTPUT_DIR to accept an execution
+    PROCESSES_OUTPUT_MIN_FREE_SPACE = values.IntegerValue(1024, environ_prefix=GEORAMA_ENV_PREFIX)
     # the description on the landing page of the OGC API Processes
     PROCESSES_LANDING_DESCRIPTION = values.Value(
         "QGIS processing algorithms published by Georama", environ_prefix=GEORAMA_ENV_PREFIX

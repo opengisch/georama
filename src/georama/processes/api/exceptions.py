@@ -9,7 +9,9 @@ class OgcApiException(APIException):
     the response.
     """
 
-    def __init__(self, exception_document: ExceptionDocument):
+    def __init__(self, exception_document: ExceptionDocument, wait: float | None = None):
         self.status_code = exception_document.status
         self.exception_document = exception_document
+        # seconds until a retry makes sense, the REST framework answers it as `Retry-After`
+        self.wait = wait
         super().__init__(exception_document.title)
