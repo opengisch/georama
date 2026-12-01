@@ -118,7 +118,14 @@ class LandingView(APIView):
                         rel="service-doc",
                         href=request.build_absolute_uri(reverse("processes:swagger")),
                         href_lang="en",
-                        title=_("The API documentation"),
+                        title=_("The API documentation (Swagger)"),
+                    ),
+                    Link(
+                        type="text/html",
+                        rel="service-doc",
+                        href=request.build_absolute_uri(reverse("processes:redoc")),
+                        href_lang="en",
+                        title=_("The API documentation (Redoc)"),
                     ),
                     Link(
                         type="application/json",
