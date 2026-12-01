@@ -113,7 +113,8 @@ Where the workers write is described in the
 A job is dismissed with `DELETE jobs/<job id>`, the HTML page of the job offers a button
 for it. A queued job never starts, a running job is stopped by its process worker, the
 results and files of a finished job are removed. The answer is the status of the job,
-which is `dismissed` from then on.
+which is `dismissed` from then on. Its results answer `404` with `no-such-job`, as for a
+job which never existed.
 
 Whoever may look at a job may dismiss it: the user who executed it, superusers and, for
 a job of an anonymous execution, anybody who knows its id.

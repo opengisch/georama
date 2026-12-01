@@ -221,6 +221,23 @@ class TestJobResults:
         )
         assert response.json()["detail"] == "Could not load source layer for INPUT"
 
+    def test_results_of_a_dismissed_job_are_gone(
+        self, client, successful_buffer_job, user_with_membership_global
+    ):
+        # the issuer dismissed the job after it succeeded, its results went with it
+        client.force_login(user_with_membership_global)
+        client.delete(f"/processes/jobs/{successful_buffer_job.pk}?f=json")
+
+        response = client.get(f"/processes/jobs/{successful_buffer_job.pk}/results?f=json")
+
+        # nothing failed, so no 500, the results are as unknown as the ones of a job which
+        # never existed
+        assert response.status_code == 404
+        assert response.json()["type"] == (
+            "http://www.opengis.net/def/exceptions/ogcapi-processes-1/1.0/no-such-job"
+        )
+        assert response.json()["detail"] == "The job was dismissed."
+
 
 @pytest.mark.django_db
 class TestJobOutputDownload:

@@ -1080,8 +1080,19 @@ class JobViewSet(
             return Response(
                 ResultsSerializer(JobMapper(request.build_absolute_uri).map_results(job)).data
             )
-        if job.status in (StatusCode.FAILED, StatusCode.DISMISSED):
+        if job.status == StatusCode.FAILED:
             raise self.job_results_failed(job)
+        if job.status == StatusCode.DISMISSED:
+            # nothing failed, the results are gone on purpose, OGC API - Processes treats
+            # them as if the job never existed
+            raise OgcApiException(
+                ExceptionDocument(
+                    type=ExceptionType.NO_SUCH_JOB,
+                    title=self.no_such_object_title,
+                    status=status.HTTP_404_NOT_FOUND,
+                    detail=job.message,
+                )
+            )
         raise OgcApiException(
             ExceptionDocument(
                 type=ExceptionType.RESULT_NOT_READY,
