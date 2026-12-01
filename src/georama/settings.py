@@ -153,6 +153,11 @@ class Base(Configuration):
                     "level": log_level,
                     "propagate": False,
                 },
+                "processes": {
+                    "handlers": ["console"],
+                    "level": log_level,
+                    "propagate": False,
+                },
             },
         }
 
@@ -192,6 +197,7 @@ class Base(Configuration):
         "georama.features.apps.FeaturesConfig",
         "georama.maps.apps.MapsConfig",
         "georama.webgis.apps.WebGisConfig",
+        "georama.processes.apps.ProcessConfig",
         "allauth",
         "allauth.account",
         "allauth.socialaccount",
@@ -502,7 +508,10 @@ class Base(Configuration):
             ],
             "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.LimitOffsetPagination",
             "PAGE_SIZE": 10,
-            "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+            "DEFAULT_SCHEMA_CLASS": "georama.core.common.schema.GeoramaAutoSchema",
+            "DEFAULT_CONTENT_NEGOTIATION_CLASS": (
+                "georama.core.common.negotiation.GeoramaContentNegotiation"
+            ),
             "DEFAULT_FILTER_BACKENDS": [
                 "django_filters.rest_framework.DjangoFilterBackend",
             ],
@@ -519,6 +528,10 @@ class Base(Configuration):
         # original_request will be None.
         # interface: request = build_mock_request(method, path, view, original_request, **kwargs)
         "GET_MOCK_REQUEST": "georama.core.common.api.build_mock_request",
+        # served from the installed sidecar, `latest` from the CDN broke Redoc with 3.x
+        "SWAGGER_UI_DIST": "SIDECAR",
+        "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
+        "REDOC_DIST": "SIDECAR",
     }
 
     ##############
@@ -591,6 +604,32 @@ class Base(Configuration):
     )
 
     JOB_TIMEOUT = values.FloatValue(1000, environ_prefix=GEORAMA_ENV_PREFIX)
+
+    # seconds a synchronous process execution waits for the job before it falls back to
+    # the asynchronous answer
+    PROCESSES_SYNC_EXECUTE_TIMEOUT = values.FloatValue(10.0, environ_prefix=GEORAMA_ENV_PREFIX)
+    # seconds a process job is kept, aligned with the expiry of the job hash in QSL
+    PROCESSES_JOB_EXPIRE = values.IntegerValue(86400, environ_prefix=GEORAMA_ENV_PREFIX)
+    # seconds the job page waits before it fetches the state of a running job again
+    PROCESSES_JOB_POLL_INTERVAL = values.IntegerValue(2, environ_prefix=GEORAMA_ENV_PREFIX)
+    # the dir the process-workers write the job outputs to (QSL_PROCESS_OUTPUT_DIR), shared
+    # with Georama so it can serve the files
+    PROCESSES_OUTPUT_DIR = values.Value("/io/process_output", environ_prefix=GEORAMA_ENV_PREFIX)
+    # executions per time window in the notation of the REST framework (`60/hour`), all
+    # anonymous clients share one counter, users have one each. Empty means no limit.
+    # Limits per ip are left to the security layer in front of Georama: behind a proxy all
+    # clients share its ip.
+    PROCESSES_ANONYMOUS_EXECUTE_RATE = values.Value("60/hour", environ_prefix=GEORAMA_ENV_PREFIX)
+    PROCESSES_USER_EXECUTE_RATE = values.Value("", environ_prefix=GEORAMA_ENV_PREFIX)
+    # jobs an issuer may have queued or running at the same time, all anonymous executions
+    # together count as one issuer
+    PROCESSES_MAX_UNFINISHED_JOBS = values.IntegerValue(5, environ_prefix=GEORAMA_ENV_PREFIX)
+    # megabytes which have to be free in PROCESSES_OUTPUT_DIR to accept an execution
+    PROCESSES_OUTPUT_MIN_FREE_SPACE = values.IntegerValue(1024, environ_prefix=GEORAMA_ENV_PREFIX)
+    # the description on the landing page of the OGC API Processes
+    PROCESSES_LANDING_DESCRIPTION = values.Value(
+        "QGIS processing algorithms published by Georama", environ_prefix=GEORAMA_ENV_PREFIX
+    )
 
     # The name which identifies the OGC server of Georama for the webgis app
     # it's the name which will be used in the themes.json response for GeoGirafe

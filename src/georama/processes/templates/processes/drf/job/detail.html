@@ -1,0 +1,102 @@
+{% extends 'core/drf/default/detail.html' %}
+{% load static i18n %}
+
+{% block detail_content %}
+{# while the job runs, the page fetches itself and swaps this block, a finished job stops it #}
+<div id="job-state"
+     {% if not object.is_finished %}
+     hx-get="{{ request.path }}"
+     hx-trigger="every {{ poll_interval }}s"
+     hx-select="#job-state"
+     hx-swap="outerHTML"
+     {% endif %}>
+<h1> {{ object.title }}</h1>
+{% include 'processes/drf/job/includes/pills/state.html' with job=object %}
+{% if object.status != 'dismissed' %}
+    {% if object.is_finished %}
+        {% translate 'Dismiss' as label %}
+        {% translate 'Removes the results and files of the job.' as title %}
+    {% else %}
+        {% translate 'Stop' as label %}
+        {% translate 'Stops the job, it delivers no results.' as title %}
+    {% endif %}
+    <button hx-delete="{{ request.path }}"
+            hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+            hx-confirm="{% translate 'Dismiss the job?' %}"
+            hx-target="#job-state"
+            hx-select="#job-state"
+            hx-swap="outerHTML"
+            class="btn btn-outline-danger btn-sm"
+            title="{{ title }}"
+            aria-label="{{ title }}"
+            data-bs-toggle="tooltip">
+        <i class="fa fa-ban"></i> {{ label }}
+    </button>
+{% endif %}
+<p> {{ object.message|default_if_none:'' }}</p>
+
+<table class="table table-striped">
+    <tbody>
+        <tr>
+            <th>{% trans 'Process' %}</th>
+            <td><a href="{% url 'processes:process-detail' object.process.algorithm_id %}">{{ object.process.algorithm_id }}</a></td>
+        </tr>
+        <tr>
+            <th>{% trans 'Created' %}</th>
+            <td>{{ object.created_at }}</td>
+        </tr>
+        <tr>
+            <th>{% trans 'Finished' %}</th>
+            <td>{{ object.finished|default_if_none:'' }}</td>
+        </tr>
+        <tr>
+            <th>{% trans 'Expires' %}</th>
+            <td>{{ object.expires }}</td>
+        </tr>
+    </tbody>
+</table>
+
+<h2>{% trans 'Parameters' %}</h2>
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>{% trans 'Input' %}</th>
+            <th>{% trans 'Value' %}</th>
+        </tr>
+    </thead>
+    <tbody>
+    {% for input_id, values in object.input_values.items %}
+        <tr>
+            <td>{{ input_id }}</td>
+            <td>{{ values|join:', ' }}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+
+{% if object.status == 'successful' %}
+<h2>{% trans 'Results' %}</h2>
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>{% trans 'Output' %}</th>
+            <th>{% trans 'Value' %}</th>
+        </tr>
+    </thead>
+    <tbody>
+    {% for output in object.process_result.outputs %}
+        <tr>
+            <td>{{ output.id }}</td>
+            {% if output.value.href %}
+                <td><a href="{% url 'processes:job-output' object.pk output.id %}">{% trans 'Download' %}</a> ({{ output.value.type }})</td>
+            {% else %}
+                <td>{{ output.value }}</td>
+            {% endif %}
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+</div>
+
+{% endblock %}

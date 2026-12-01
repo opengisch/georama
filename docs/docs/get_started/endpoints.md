@@ -4,15 +4,16 @@ icon: lucide/link
 
 # User Endpoints
 
-Georama publishes its content through four endpoints. The URLs below use the local
+Georama publishes its content through five endpoints. The URLs below use the local
 development stack on `http://localhost:4242`.
 
-| Endpoint | Service                            | URL                                  | Trailing slash |
-|----------|------------------------------------|--------------------------------------|----------------|
-| Maps     | WMS 1.3.0                          | <http://localhost:4242/maps/ows>     | **optional**   |
-| WebGIS   | WMS 1.3.0 (for GeoGirafe)          | <http://localhost:4242/webgis/ows>   | **optional**   |
-| Features | OGC API - Features                 | <http://localhost:4242/features/api> | **none**       |
-| WebGIS   | OGC API - Features (for GeoGirafe) | <http://localhost:4242/webgis/api>   | **none**       |
+| Endpoint  | Service                            | URL                                  | Trailing slash |
+|-----------|------------------------------------|--------------------------------------|----------------|
+| Maps      | WMS 1.3.0                          | <http://localhost:4242/maps/ows>     | **optional**   |
+| WebGIS    | WMS 1.3.0 (for GeoGirafe)          | <http://localhost:4242/webgis/ows>   | **optional**   |
+| Features  | OGC API - Features                 | <http://localhost:4242/features/api> | **none**       |
+| WebGIS    | OGC API - Features (for GeoGirafe) | <http://localhost:4242/webgis/api>   | **none**       |
+| Processes | OGC API - Processes                | <http://localhost:4242/processes>    | **none**       |
 
 !!! warning "Trailing slash"
 
@@ -20,7 +21,11 @@ development stack on `http://localhost:4242`.
     the wrong trailing slash answers with `404`. This also applies to the paths below
     `features/api` and `webgis/api`, e.g. `features/api/collections/<collection_id>/items`,
     and to the REST routes (themes, translations, short URLs and everything below
-    `manage`, e.g. `webgis/themes/geogirafe` or `integration/manage/projects/<id>`).
+    `manage`, e.g. `webgis/themes/geogirafe` or `integration/manage/projects/<id>`). The
+    paths of `processes`, including its management, end without a slash, see
+    [Processes](../processes.md).
+
+The processes endpoint is described on its own page, see [Processes](../processes.md).
 
 ## WebGIS OGC API - Features
 

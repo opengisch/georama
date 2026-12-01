@@ -1,0 +1,49 @@
+{% extends 'core/drf/default/detail.html' %}
+{% load static i18n model_extras %}
+
+{% block list_actions %}
+
+    <!-- Form actions -->
+    <div class="align-content-center">
+        <div class="btn-group" role="group" aria-label="Form actions">
+            {% blocktranslate asvar title %}Execute Process to create a Job{% endblocktranslate %}
+            <button type="submit" form="{{ object.id }}"
+               class="btn btn-outline-primary" role="button"
+               data-bs-toggle="tooltip"
+               title="{{ title }}"
+               aria-label="{{ title }}">
+                <i class="fa fa-play"></i>
+            </button>
+        </div>
+    </div>
+
+{% endblock %}
+
+{% block content %}
+
+    <!-- Scrollable form header -->
+
+    <div class="pt-4">
+
+        <div class="container">
+            <div class="row">
+
+                <!-- Left column-->
+
+                <div class="col form-content-scrollable overflow-auto">
+
+                    <!-- Form content -->
+
+                    <form id="{{ object.id }}" method="post">
+                        {% csrf_token %}
+                        {% render_custom_form serializer template_pack='rest_framework/horizontal' %}
+                    </form>
+
+
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+{% endblock %}

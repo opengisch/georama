@@ -46,11 +46,11 @@ that contract with.
 
 The QSL a Georama version runs with is written down in three places:
 
-| Spot                                | What it pins                                 | Example of a release pin          |
-|-------------------------------------|----------------------------------------------|-----------------------------------|
-| `pyproject.toml`                    | the QSL package Georama dispatches jobs with | `qgis-server-light.git@v26.1`     |
-| `compose.yml`, the worker service   | the image that renders the jobs              | `qgis-server-light:26.1-worker`   |
-| `compose.yml`, the exporter service | the image that exports the projects          | `qgis-server-light:26.1-exporter` |
+| Spot                                | What it pins                                                                                | Example of a release pin          |
+|-------------------------------------|---------------------------------------------------------------------------------------------|-----------------------------------|
+| `pyproject.toml`                    | the QSL package Georama dispatches jobs with                                                | `qgis-server-light.git@v26.1`     |
+| `compose.yml`, the worker services  | the image that renders the jobs and runs the processes (`qsl-worker`, `qsl-process-worker`) | `qgis-server-light:26.1-worker`   |
+| `compose.yml`, the exporter service | the image that exports the projects                                                         | `qgis-server-light:26.1-exporter` |
 
 `uv.lock` follows `pyproject.toml` and resolves the package pin to one exact QSL commit.
 The

@@ -1,0 +1,14 @@
+{# the job page renders the same pills, so a polling list fetches them from there until the job is finished #}
+<span id="job-pills-{{ job.pk }}"
+        {% if poll and not job.is_finished %}
+      hx-get="{% url 'processes:job-detail' job.pk %}"
+      hx-trigger="every {{ poll_interval }}s"
+      hx-select="#job-pills-{{ job.pk }}"
+      hx-swap="outerHTML"
+        {% endif %}>
+    {% include 'processes/drf/job/includes/pills/status.html' %}
+    {% if not job.is_finished and job.progress is not None %}
+        {# https://github.com/qgis/QGIS/issues/68402 some qis algorithms do not report reliably #}
+        <span class="badge rounded-pill text-bg-info">{{ job.progress }} %</span>
+    {% endif %}
+</span>

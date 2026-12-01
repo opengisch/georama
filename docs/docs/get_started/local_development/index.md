@@ -92,17 +92,19 @@ docker compose up --watch --remove-orphans
 
 The stack contains the following services:
 
-| Service        | Description                        | Local address                                      |
-|----------------|------------------------------------|----------------------------------------------------|
-| `georama`      | Django application (uvicorn)       | <http://localhost:4242>                            |
-| `georama-db`   | PostgreSQL / PostGIS database      | `localhost:5433`                                   |
-| `qsl`          | QGIS-Server-Light rendering worker | –                                                  |
-| `qsl-exporter` | QGIS-Server-Light project exporter | <http://localhost:5000>                            |
-| `qsl-redis`    | Redis queue used by QSL            | –                                                  |
-| `geogirafe`    | GeoGirafe web viewer               | <https://localhost:9309> (<http://localhost:9308>) |
-| `keycloak`     | Keycloak OIDC provider             | <https://localhost:7443>                           |
-| `keycloak-db`  | PostgreSQL database of Keycloak    | –                                                  |
-| `certs`        | Oneshot, prepares the certificates | –                                                  |
+| Service                | Description                                                | Local address                                      |
+|------------------------|------------------------------------------------------------|----------------------------------------------------|
+| `georama`              | Django application (uvicorn)                               | <http://localhost:4242>                            |
+| `georama-db`           | PostgreSQL / PostGIS database                              | `localhost:5433`                                   |
+| `georama-housekeeping` | Periodic management commands, deletes expired process jobs | –                                                  |
+| `qsl-worker`           | QGIS-Server-Light rendering worker                         | –                                                  |
+| `qsl-process-worker`   | QGIS-Server-Light process worker, runs the processes       | –                                                  |
+| `qsl-exporter`         | QGIS-Server-Light project exporter                         | <http://localhost:5000>                            |
+| `qsl-redis`            | Redis queue used by QSL                                    | –                                                  |
+| `geogirafe`            | GeoGirafe web viewer                                       | <https://localhost:9309> (<http://localhost:9308>) |
+| `keycloak`             | Keycloak OIDC provider                                     | <https://localhost:7443>                           |
+| `keycloak-db`          | PostgreSQL database of Keycloak                            | –                                                  |
+| `certs`                | Oneshot, prepares the certificates                         | –                                                  |
 
 See [Authentication](authentication.md) to log in with Keycloak.
 
