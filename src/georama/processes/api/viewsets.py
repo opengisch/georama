@@ -3,6 +3,7 @@ import shutil
 from math import ceil
 from operator import attrgetter
 
+from adrf import mixins
 from adrf.mixins import get_data
 from asgiref.sync import sync_to_async
 from django.contrib.auth import get_user_model
@@ -198,6 +199,7 @@ class ConformanceView(APIView):
                     "http://www.opengis.net/spec/ogcapi-processes-1/1.0/conf/ogc-process-description",
                     "http://www.opengis.net/spec/ogcapi-processes-1/1.0/conf/json",
                     "http://www.opengis.net/spec/ogcapi-processes-1/1.0/conf/job-list",
+                    "http://www.opengis.net/spec/ogcapi-processes-1/1.0/conf/dismiss",
                     "http://www.opengis.net/spec/ogcapi-processes-1/1.0/conf/oas30",
                 ]
             ),
@@ -919,8 +921,16 @@ class ManageJobViewSet(GeoramaManagerViewSet):
         return breadcrumbs
 
 
-class JobViewSet(OgcApiExceptionMixin, OgcApiListMixin, GeoramaObjPermViewSetReadOnly):
-    """The jobs the user executed, with their status and results."""
+class JobViewSet(
+    OgcApiExceptionMixin,
+    OgcApiListMixin,
+    mixins.DestroyModelMixin,
+    GeoramaObjPermViewSetReadOnly,
+):
+    """The jobs the user executed, with their status and results. Whoever may look at a
+    job may dismiss it too: its issuer, a superuser and, for a job without issuer, anyone
+    who knows its id.
+    """
 
     queryset = Job.objects.all()
     serializer_class = JobSerializer
@@ -1014,6 +1024,30 @@ class JobViewSet(OgcApiExceptionMixin, OgcApiListMixin, GeoramaObjPermViewSetRea
             return await super().aretrieve(request, *args, **kwargs)
 
         job = await self.aget_object()
+        return Response(
+            StatusInfoSerializer(JobMapper(request.build_absolute_uri).map_status_info(job)).data
+        )
+
+    @extend_schema(
+        description="Dismisses the job: a queued job never starts, a running one is "
+        "stopped, the results and files of the job are removed.",
+        responses={200: StatusInfoSerializer, 404: ExceptionDocumentSerializer},
+    )
+    async def adestroy(self, request: GeoramaDrfRequest, *args, **kwargs):
+        job = await self.aget_object()
+        if job.is_finished:
+            # `on_commit` inside is only allowed in a sync context
+            await sync_to_async(job.remove_outputs)()
+        else:
+            # the worker still writes into the job dir, it removes the dir itself once it
+            # canceled the job. The record doesn't wait for it, a job which succeeded just
+            # before the cancel keeps its files until the expiry.
+            await qsl.dismiss_job(str(job.id))
+        job.dismiss()
+        await job.asave()
+        if request.accepted_renderer.format == "html":
+            # the job page swaps its state with the one of the dismissed job
+            return await self.aretrieve(request, *args, **kwargs)
         return Response(
             StatusInfoSerializer(JobMapper(request.build_absolute_uri).map_status_info(job)).data
         )

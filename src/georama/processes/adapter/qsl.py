@@ -154,6 +154,16 @@ async def submit_job(
     await qsl_redis_state_queue.submit(job_id, job_parameter, execution_mode)
 
 
+async def dismiss_job(job_id: str) -> None:
+    """Asks the process-workers to stop the job. A queued job never starts, a running one
+    is canceled by its worker a moment later.
+
+    Args:
+        job_id: The id of the job.
+    """
+    await qsl_redis_state_queue.dismiss(job_id)
+
+
 async def job_state(job_id: str) -> JobState | None:
     return await qsl_redis_state_queue.state(job_id)
 

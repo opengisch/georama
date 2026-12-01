@@ -63,6 +63,7 @@ Processes, no path ends with a slash, neither the landing page nor the managemen
 | `processes/<process id>/execution`   | Executes the process (`POST`), the HTML page offers a form |
 | `jobs`                               | The jobs of the user                                       |
 | `jobs/<job id>`                      | The status of a job, with its progress while it runs       |
+| `jobs/<job id>` (`DELETE`)           | Dismisses the job, see [Dismissing a Job](#dismissing-a-job) |
 | `jobs/<job id>/results`              | The results of a successful job                            |
 | `jobs/<job id>/results/<output id>`  | The file of one output, as download                        |
 | `schema`                             | The OpenAPI definition, see [OpenAPI](#openapi)            |
@@ -106,6 +107,16 @@ need the directory the process workers write to, mounted at
 Where the workers write is described in the
 [worker documentation of QGIS-Server-Light](https://github.com/opengisch/qgis-server-light/blob/main/docs/src/usage.worker.cli.md).
 
+## Dismissing a Job
+
+A job is dismissed with `DELETE jobs/<job id>`, the HTML page of the job offers a button
+for it. A queued job never starts, a running job is stopped by its process worker, the
+results and files of a finished job are removed. The answer is the status of the job,
+which is `dismissed` from then on.
+
+Whoever may look at a job may dismiss it: the user who executed it, superusers and, for
+a job of an anonymous execution, anybody who knows its id.
+
 ## Limits
 
 Making a process public opens the process workers to everybody. Georama refuses an
@@ -121,6 +132,18 @@ execution when one of these limits is reached:
 The executions are counted in the cache of Django. Without a cache configured, every
 Georama process counts on its own, so with several processes the effective rate is a
 multiple of the setting.
+
+The process workers limit each job on their own, configured on the
+`qsl-process-worker` service:
+
+| Variable                      | What it limits                                                                                              |
+|-------------------------------|-------------------------------------------------------------------------------------------------------------|
+| `QSL_PROCESS_TIMEOUT`         | Seconds a job may run before it is stopped, `3600` by default.                                              |
+| `QSL_PROCESS_MAX_OUTPUT_SIZE` | Megabytes a job may write before it is stopped, `1024` by default.                                          |
+| `QSL_PROCESS_MAX_FEATURES`    | Features a vector layer input may have, `1000000` by default.                                               |
+| `QSL_PROCESS_WORKER_ONCE`     | `1` (the default): the worker starts fresh after every job, so no job sees what the one before left behind. |
+
+`0` switches a limit off. A job stopped by a limit fails with the reason as message.
 
 **Limits per client and attribution.** Georama doesn't limit per IP address and doesn't
 record who executed an anonymous job, such a job has no issuer. Behind a proxy, all

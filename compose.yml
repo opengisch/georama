@@ -146,6 +146,10 @@ services:
       - "QSL_PROCESS_ALLOWLIST=${QSL_PROCESS_ALLOWLIST:-native:buffer,native:centroids}"
       - "QSL_PROCESS_INTERNAL_ALLOWLIST=${QSL_PROCESS_INTERNAL_ALLOWLIST:-}"
       - "QSL_PROCESS_OUTPUT_DIR=/io/process_output"
+      - "QSL_ONCE=${QSL_PROCESS_WORKER_ONCE-1}"
+      - "QSL_PROCESS_TIMEOUT=${QSL_PROCESS_TIMEOUT:-3600}"
+      - "QSL_PROCESS_MAX_OUTPUT_SIZE=${QSL_PROCESS_MAX_OUTPUT_SIZE:-1024}"
+      - "QSL_PROCESS_MAX_FEATURES=${QSL_PROCESS_MAX_FEATURES:-1000000}"
       - "PGSERVICEFILE=/io/pg_service.conf"
     volumes:
       - "${LOCAL_PROJECTS:-./tests/resources/projects}:/io/data"

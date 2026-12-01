@@ -33,6 +33,7 @@ class Job(models.Model):
         Status.RUNNING: StatusCode.RUNNING,
         Status.SUCCESS: StatusCode.SUCCESSFUL,
         Status.FAILURE: StatusCode.FAILED,
+        Status.DISMISSED: StatusCode.DISMISSED,
     }
 
     id = models.UUIDField(
@@ -114,6 +115,19 @@ class Job(models.Model):
         if self.is_finished and self.finished is None:
             self.finished = self.updated
 
+    def dismiss(self):
+        """Marks the job as dismissed and drops its results, a dismissed job is not meant
+        to be used anymore, whether it was still running or not. Stopping it in QSL and
+        removing its outputs is up to the caller. The record is not saved, the caller
+        decides when.
+        """
+        self.updated = timezone.now()
+        self.status = StatusCode.DISMISSED.value
+        self.message = gettext("The job was dismissed.")
+        self.job_result = None
+        if self.finished is None:
+            self.finished = self.updated
+
     @property
     def process_result(self) -> ProcessResult | None:
         if self.job_result is None:
@@ -182,12 +196,15 @@ class Job(models.Model):
         # the process-workers write every job into its own dir named by the job id
         return Config().output_dir / str(self.id)
 
+    def remove_outputs(self):
+        output_dir = self.output_dir
+        # a rolled back transaction keeps the files
+        transaction.on_commit(lambda: shutil.rmtree(output_dir, ignore_errors=True))
+
     @staticmethod
     def remove_output_dir(sender, instance: "Job", **kwargs):
         # connected to post_delete, so cascades and queryset deletes take the dir along too
-        output_dir = instance.output_dir
-        # a rolled back delete keeps its files
-        transaction.on_commit(lambda: shutil.rmtree(output_dir, ignore_errors=True))
+        instance.remove_outputs()
 
     @staticmethod
     def reference_path(reference: Reference) -> Path | None:
