@@ -125,7 +125,7 @@ def non_published_process_descriptions(
     Args:
         process_descriptions: The publishable descriptions.
         published_algorithm_ids: The algorithm ids which are published already.
-        search: Text the lower cased algorithm id has to contain, empty for all.
+        search: Text the algorithm id has to contain, case insensitive, empty for all.
 
     Returns:
         The descriptions which are not published yet.
@@ -134,7 +134,7 @@ def non_published_process_descriptions(
         process_description
         for process_description in process_descriptions.processes
         if process_description.id not in published_algorithm_ids
-        and (not search or search in process_description.id.lower())
+        and search.lower() in process_description.id.lower()
     ]
 
 

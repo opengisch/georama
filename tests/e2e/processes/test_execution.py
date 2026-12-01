@@ -36,7 +36,7 @@ class TestExecution:
         client.force_login(user_with_membership_global)
 
         response = client.post(
-            f"/processes/processes/{buffer_process.pk}/execution/?f=json",
+            f"/processes/processes/{buffer_process.algorithm_id}/execution?f=json",
             {"inputs": {"INPUT": str(rivers_process_input.id), "DISTANCE": 10}},
             content_type="application/json",
         )
@@ -45,7 +45,7 @@ class TestExecution:
         assert response.status_code == 200
         assert response.json() == {
             "OUTPUT": {
-                "href": f"http://testserver/processes/jobs/{job.pk}/results/OUTPUT/",
+                "href": f"http://testserver/processes/jobs/{job.pk}/results/OUTPUT",
                 "type": "application/geo+json",
             }
         }
@@ -70,7 +70,7 @@ class TestExecution:
         client.force_login(user_with_membership_global)
 
         client.post(
-            f"/processes/processes/{buffer_process.pk}/execution/?f=json",
+            f"/processes/processes/{buffer_process.algorithm_id}/execution?f=json",
             {"inputs": {"INPUT": str(rivers_process_input.id), "DISTANCE": 10}},
             content_type="application/json",
             headers={"Prefer": "respond-async"},
@@ -107,7 +107,7 @@ class TestExecution:
         client.force_login(user_with_membership_global)
 
         response = client.post(
-            f"/processes/processes/{buffer_process.pk}/execution/?f=json",
+            f"/processes/processes/{buffer_process.algorithm_id}/execution?f=json",
             {"inputs": {"INPUT": str(rivers_process_input.id), "DISTANCE": 10}},
             content_type="application/json",
             headers={"Prefer": "respond-async"},
@@ -115,7 +115,7 @@ class TestExecution:
 
         job = Job.objects.get()
         assert response.status_code == 201
-        assert response.headers["Location"] == f"http://testserver/processes/jobs/{job.pk}/"
+        assert response.headers["Location"] == f"http://testserver/processes/jobs/{job.pk}"
         assert response.headers["Preference-Applied"] == "respond-async"
         assert response.json()["status"] == "accepted"
         assert response.json()["jobID"] == str(job.pk)
@@ -142,7 +142,7 @@ class TestExecution:
         client.force_login(user_with_membership_global)
 
         response = client.post(
-            f"/processes/processes/{buffer_process.pk}/execution/?f=json",
+            f"/processes/processes/{buffer_process.algorithm_id}/execution?f=json",
             {"inputs": {"INPUT": str(rivers_process_input.id), "DISTANCE": 10}},
             content_type="application/json",
         )
@@ -150,7 +150,7 @@ class TestExecution:
         # the client continues as if it asked for async
         job = Job.objects.get()
         assert response.status_code == 201
-        assert response.headers["Location"] == f"http://testserver/processes/jobs/{job.pk}/"
+        assert response.headers["Location"] == f"http://testserver/processes/jobs/{job.pk}"
         assert "Preference-Applied" not in response.headers
         assert response.json()["status"] == "running"
         assert response.json()["progress"] == 30
@@ -174,7 +174,7 @@ class TestExecution:
         client.force_login(user_with_membership_global)
 
         response = client.post(
-            f"/processes/processes/{buffer_process.pk}/execution/?f=json",
+            f"/processes/processes/{buffer_process.algorithm_id}/execution?f=json",
             {"inputs": {"INPUT": str(rivers_process_input.id), "DISTANCE": 10}},
             content_type="application/json",
         )
@@ -204,7 +204,7 @@ class TestExecution:
         client.force_login(user_with_membership_global)
 
         client.post(
-            f"/processes/processes/{process.pk}/execution/?f=json",
+            f"/processes/processes/{process.algorithm_id}/execution?f=json",
             {"inputs": {"LAYERS": [str(rivers_process_input.id), str(places_process_input.id)]}},
             content_type="application/json",
             headers={"Prefer": "respond-async"},
@@ -258,7 +258,7 @@ class TestExecution:
         client.force_login(user_with_membership_global)
 
         response = client.post(
-            f"/processes/processes/{buffer_process.pk}/execution/?f=json",
+            f"/processes/processes/{buffer_process.algorithm_id}/execution?f=json",
             {"inputs": {"INPUT": str(process_input.id), **distance}},
             content_type="application/json",
         )
@@ -289,7 +289,9 @@ class TestExecution:
         )
         client.force_login(user_with_membership_global)
 
-        response = client.get(f"/processes/processes/{buffer_process.pk}/execution/?f=json")
+        response = client.get(
+            f"/processes/processes/{buffer_process.algorithm_id}/execution?f=json"
+        )
 
         assert response.status_code == 406
 
@@ -310,7 +312,9 @@ class TestExecutionPage:
         )
         client.force_login(user_with_membership_global)
 
-        response = client.get(f"/processes/processes/{buffer_process.pk}/execution/?f=html")
+        response = client.get(
+            f"/processes/processes/{buffer_process.algorithm_id}/execution?f=html"
+        )
 
         assert response.status_code == 200
         # the fields are named by their place in the execute request
@@ -334,7 +338,7 @@ class TestExecutionPage:
         client.force_login(user_with_membership_global)
 
         response = client.post(
-            f"/processes/processes/{buffer_process.pk}/execution/?f=html",
+            f"/processes/processes/{buffer_process.algorithm_id}/execution?f=html",
             {
                 "inputs.INPUT": str(rivers_process_input.id),
                 "inputs.DISTANCE": "10",
@@ -347,7 +351,7 @@ class TestExecutionPage:
         # the browser follows to the job page, the job runs async
         job = Job.objects.get()
         assert response.status_code == 302
-        assert response.headers["Location"] == f"/processes/jobs/{job.pk}/"
+        assert response.headers["Location"] == f"/processes/jobs/{job.pk}"
         ((_, _, execution_mode),) = state_queue.submitted
         assert execution_mode == ExecutionMode.ASYNC
         # an empty field is left to QGIS, an unchecked box is false
@@ -376,7 +380,7 @@ class TestExecutionPage:
         client.force_login(user_with_membership_global)
 
         response = client.post(
-            f"/processes/processes/{buffer_process.pk}/execution/?f=html",
+            f"/processes/processes/{buffer_process.algorithm_id}/execution?f=html",
             {"inputs.INPUT": str(rivers_process_input.id), "inputs.DISTANCE": "far"},
         )
 

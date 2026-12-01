@@ -50,21 +50,25 @@ superusers) see it.
 
 ## Endpoints
 
-All paths are below <http://localhost:4242/processes/> and end with a slash.
+All paths are below <http://localhost:4242/processes>, the landing page. As in OGC API -
+Processes, no path ends with a slash, neither the landing page nor the management below
+`manage`.
 
-| Path                               | What it is                                                 |
-|------------------------------------|------------------------------------------------------------|
-| `/`                                | Landing page with the links to everything below            |
-| `conformance/`                     | The conformance classes Georama implements                 |
-| `processes/`                       | The processes the user may execute                         |
-| `processes/<id>/`                  | The description of a process with its inputs and outputs   |
-| `processes/<id>/execution/`        | Executes the process (`POST`), the HTML page offers a form |
-| `jobs/`                            | The jobs of the user                                       |
-| `jobs/<id>/`                       | The status of a job, with its progress while it runs       |
-| `jobs/<id>/results/`               | The results of a successful job                            |
-| `jobs/<id>/results/<output id>/`   | The file of one output, as download                        |
-| `schema/`                          | The OpenAPI definition, see [OpenAPI](#openapi)            |
-| `schema/swagger/`, `schema/redoc/` | The documentation of the API, built from the definition    |
+| Path                                 | What it is                                                 |
+|--------------------------------------|------------------------------------------------------------|
+| _(none)_                             | Landing page with the links to everything below            |
+| `conformance`                        | The conformance classes Georama implements                 |
+| `processes`                          | The processes the user may execute                         |
+| `processes/<process id>`             | The description of a process with its inputs and outputs   |
+| `processes/<process id>/execution`   | Executes the process (`POST`), the HTML page offers a form |
+| `jobs`                               | The jobs of the user                                       |
+| `jobs/<job id>`                      | The status of a job, with its progress while it runs       |
+| `jobs/<job id>/results`              | The results of a successful job                            |
+| `jobs/<job id>/results/<output id>`  | The file of one output, as download                        |
+| `schema`                             | The OpenAPI definition, see [OpenAPI](#openapi)            |
+| `schema/swagger`, `schema/redoc`     | The documentation of the API, built from the definition    |
+
+The process id is the id of the QGIS algorithm, e.g. `processes/native:buffer`.
 
 Every endpoint answers as HTML or JSON. `?f=json` or `?f=html` decides, without it the
 `Accept` header does. `f` wins over `Accept`.

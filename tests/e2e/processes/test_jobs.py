@@ -70,15 +70,15 @@ class TestJobVisibility:
 
         # the issuer sees the job
         client.force_login(user_with_membership_global)
-        response = client.get("/processes/jobs/?f=json")
+        response = client.get("/processes/jobs?f=json")
         assert [job["jobID"] for job in response.json()["jobs"]] == [str(successful_buffer_job.pk)]
 
         # jobs are neither public nor have object permissions, they belong to their issuer,
         # so the other user neither finds it in the list nor by its id
         client.force_login(other_user)
-        response = client.get("/processes/jobs/?f=json")
+        response = client.get("/processes/jobs?f=json")
         assert response.json()["jobs"] == []
-        response = client.get(f"/processes/jobs/{successful_buffer_job.pk}/?f=json")
+        response = client.get(f"/processes/jobs/{successful_buffer_job.pk}?f=json")
         assert response.status_code == 404
         assert response.json()["type"] == (
             "http://www.opengis.net/def/exceptions/ogcapi-processes-1/1.0/no-such-job"
@@ -86,12 +86,12 @@ class TestJobVisibility:
 
         # the anonymous user doesn't see it either
         client.logout()
-        response = client.get("/processes/jobs/?f=json")
+        response = client.get("/processes/jobs?f=json")
         assert response.json()["jobs"] == []
 
         # the superuser sees everything
         client.force_login(admin_user)
-        response = client.get("/processes/jobs/?f=json")
+        response = client.get("/processes/jobs?f=json")
         assert [job["jobID"] for job in response.json()["jobs"]] == [str(successful_buffer_job.pk)]
 
 
@@ -103,7 +103,7 @@ class TestJobStatus:
         state_queue.job_state = JobState(id="job", status=Status.RUNNING, progress=60)
         client.force_login(user_with_membership_global)
 
-        response = client.get(f"/processes/jobs/{running_buffer_job.pk}/?f=json")
+        response = client.get(f"/processes/jobs/{running_buffer_job.pk}?f=json")
 
         assert response.json()["status"] == "running"
         assert response.json()["progress"] == 60
@@ -117,7 +117,7 @@ class TestJobStatus:
         state_queue.job_state = None
         client.force_login(user_with_membership_global)
 
-        response = client.get(f"/processes/jobs/{successful_buffer_job.pk}/?f=json")
+        response = client.get(f"/processes/jobs/{successful_buffer_job.pk}?f=json")
 
         assert response.json()["status"] == "successful"
 
@@ -126,7 +126,7 @@ class TestJobStatus:
     ):
         client.force_login(user_with_membership_global)
 
-        response = client.get(f"/processes/jobs/{successful_buffer_job.pk}/?f=json")
+        response = client.get(f"/processes/jobs/{successful_buffer_job.pk}?f=json")
 
         assert set(response.json()) == {
             "links",
@@ -146,12 +146,12 @@ class TestJobResults:
     ):
         client.force_login(user_with_membership_global)
 
-        response = client.get(f"/processes/jobs/{successful_buffer_job.pk}/results/?f=json")
+        response = client.get(f"/processes/jobs/{successful_buffer_job.pk}/results?f=json")
 
         assert response.json() == {
             "OUTPUT": {
                 "href": f"http://testserver/processes/jobs/{successful_buffer_job.pk}"
-                "/results/OUTPUT/",
+                "/results/OUTPUT",
                 "type": "application/geo+json",
             }
         }
@@ -162,7 +162,7 @@ class TestJobResults:
         state_queue.job_state = JobState(id="job", status=Status.RUNNING, progress=60)
         client.force_login(user_with_membership_global)
 
-        response = client.get(f"/processes/jobs/{running_buffer_job.pk}/results/?f=json")
+        response = client.get(f"/processes/jobs/{running_buffer_job.pk}/results?f=json")
 
         assert response.status_code == 404
         assert response.json()["type"] == (
@@ -178,7 +178,7 @@ class TestJobResults:
         )
         client.force_login(user_with_membership_global)
 
-        response = client.get(f"/processes/jobs/{running_buffer_job.pk}/results/?f=json")
+        response = client.get(f"/processes/jobs/{running_buffer_job.pk}/results?f=json")
 
         assert response.status_code == 500
         assert response.json()["type"] == (
@@ -194,7 +194,7 @@ class TestJobOutputDownload:
     ):
         client.force_login(user_with_membership_global)
 
-        response = client.get(f"/processes/jobs/{successful_buffer_job.pk}/results/OUTPUT/")
+        response = client.get(f"/processes/jobs/{successful_buffer_job.pk}/results/OUTPUT")
 
         assert response.status_code == 200
         assert response.headers["Content-Type"] == "application/geo+json"
@@ -204,7 +204,7 @@ class TestJobOutputDownload:
     def test_other_user_is_denied(self, client, successful_buffer_job, other_user):
         client.force_login(other_user)
 
-        response = client.get(f"/processes/jobs/{successful_buffer_job.pk}/results/OUTPUT/")
+        response = client.get(f"/processes/jobs/{successful_buffer_job.pk}/results/OUTPUT")
 
         # for the other user the job doesn't exist
         assert response.status_code == 404
@@ -212,7 +212,7 @@ class TestJobOutputDownload:
     def test_unknown_output(self, client, successful_buffer_job, user_with_membership_global):
         client.force_login(user_with_membership_global)
 
-        response = client.get(f"/processes/jobs/{successful_buffer_job.pk}/results/RESULT/")
+        response = client.get(f"/processes/jobs/{successful_buffer_job.pk}/results/RESULT")
 
         assert response.status_code == 404
 
@@ -222,6 +222,6 @@ class TestJobOutputDownload:
         (process_output_dir / "job" / "OUTPUT.geojson").unlink()
         client.force_login(user_with_membership_global)
 
-        response = client.get(f"/processes/jobs/{successful_buffer_job.pk}/results/OUTPUT/")
+        response = client.get(f"/processes/jobs/{successful_buffer_job.pk}/results/OUTPUT")
 
         assert response.status_code == 404

@@ -98,14 +98,14 @@ class TestProcessDescriptionMapper:
             Link(
                 type="application/json",
                 rel="self",
-                href=f"http://testserver/processes/processes/{buffer_process.pk}/",
+                href=f"http://testserver/processes/processes/{buffer_process.algorithm_id}",
                 href_lang="en",
                 title="Process description",
             ),
             Link(
                 type="application/json",
                 rel="execution",
-                href=f"http://testserver/processes/processes/{buffer_process.pk}/execution/",
+                href=f"http://testserver/processes/processes/{buffer_process.algorithm_id}/execution",
                 href_lang="en",
                 title="Process execution",
             ),

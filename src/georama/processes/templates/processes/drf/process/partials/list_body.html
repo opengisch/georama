@@ -27,7 +27,7 @@
         Execute process
     {% endblocktranslate %}
 
-    <a href="{% url 'processes:process-execution' item.pk %}"
+    <a href="{% url 'processes:process-execution' item.algorithm_id %}"
         class="btn btn-outline-primary"
         role="button"
         title="{{ title }}"

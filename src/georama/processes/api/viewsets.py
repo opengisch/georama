@@ -16,7 +16,12 @@ from qgis_server_light.interface.job.common.input import ExecutionMode
 from qgis_server_light.interface.job.process.description import ProcessDescriptions
 from rest_framework import filters, renderers, status
 from rest_framework.decorators import action
-from rest_framework.exceptions import NotAcceptable, NotFound, PermissionDenied
+from rest_framework.exceptions import (
+    MethodNotAllowed,
+    NotAcceptable,
+    NotFound,
+    PermissionDenied,
+)
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -502,6 +507,11 @@ class ProcessViewSet(
     search_fields = ["algorithm_id"]
     ordering_fields = ["algorithm_id"]
     filterset_fields = []
+    # Part 1 addresses a process by its id, the algorithm id is unique in the organisation
+    # the request is filtered for. It holds a colon (`native:buffer`), and may hold dots
+    lookup_field = "algorithm_id"
+    lookup_url_kwarg = "processID"
+    lookup_value_regex = "[^/]+"
 
     list_body_partial_template_name: str = "processes/drf/process/partials/list_body.html"
     show_template_name = "processes/drf/process/detail.html"
@@ -629,7 +639,7 @@ class ProcessViewSet(
 
         if is_html:
             await qsl.submit_job(str(job.id), job_parameter)
-            return redirect(reverse("processes:job-detail", kwargs={"pk": job.pk}))
+            return redirect(reverse("processes:job-detail", kwargs={"jobId": job.pk}))
         if self.prefers_async(request):
             await qsl.submit_job(str(job.id), job_parameter)
             return self.job_status_response(
@@ -675,7 +685,7 @@ class ProcessViewSet(
             status=status.HTTP_201_CREATED,
             headers={
                 "Location": request.build_absolute_uri(
-                    reverse("processes:job-detail", kwargs={"pk": job.pk})
+                    reverse("processes:job-detail", kwargs={"jobId": job.pk})
                 ),
                 **(headers or {}),
             },
@@ -794,8 +804,22 @@ class ManageJobViewSet(GeoramaManagerViewSet):
     search_fields = []
     ordering_fields = []
     filterset_fields = []
+    # an executed job is a record of what happened, like in Django admin it is looked at
+    # and deleted here, but never created or changed: no PUT / PATCH and no form routes
+    http_method_names = ["get", "post", "delete", "head", "options"]
+    aadd = None
+    aform_update = None
 
     list_body_partial_template_name: str = "processes/drf/job/partials/list_body.html"
+
+    async def acreate(self, request: GeoramaDrfRequest, *args, **kwargs):
+        # POST stays allowed for the bulk actions, so the create on the list is refused
+        # here, a job only comes from an execution
+        raise MethodNotAllowed(request.method)
+
+    async def _get_model_permissions(self) -> dict[str, bool]:
+        # the pages offer no add or edit, their routes are gone
+        return {**await super()._get_model_permissions(), "can_add": False, "can_change": False}
 
     async def get_breadcrumbs(self):
         breadcrumbs = await super().get_breadcrumbs()
@@ -817,6 +841,8 @@ class JobViewSet(OgcApiExceptionMixin, OgcApiListMixin, GeoramaObjPermViewSetRea
     search_fields = []
     ordering_fields = []
     filterset_fields = []
+    # named as in the paths of Part 1
+    lookup_url_kwarg = "jobId"
 
     list_body_partial_template_name: str = "processes/drf/job/partials/list_body.html"
     show_template_name: str = "processes/drf/job/detail.html"

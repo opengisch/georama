@@ -122,10 +122,10 @@ class Job(models.Model):
 
     @property
     def results_url(self) -> str:
-        return reverse("processes:job-results", kwargs={"pk": self.pk})
+        return reverse("processes:job-results", kwargs={"jobId": self.pk})
 
     def output_url(self, output_id: str) -> str:
-        return reverse("processes:job-output", kwargs={"pk": self.pk, "output_id": output_id})
+        return reverse("processes:job-output", kwargs={"jobId": self.pk, "output_id": output_id})
 
     @property
     def input_values(self) -> dict[str, list]:

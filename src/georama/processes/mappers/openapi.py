@@ -20,29 +20,32 @@ class OpenApiMapper:
     """
 
     @staticmethod
-    def restrict_id_parameters(paths: dict, list_path: str, ids: list[str]) -> None:
-        """Offers the given ids as enum on the `id` of every path below the list path, so
-        Swagger shows a dropdown instead of an open field.
+    def restrict_id_parameters(
+        paths: dict, list_path: str, parameter_name: str, ids: list[str]
+    ) -> None:
+        """Offers the given ids as enum on the id parameter of every path below the list
+        path, so Swagger shows a dropdown instead of an open field.
 
         Args:
             paths: The paths of the OpenAPI document, they are changed in place.
             list_path: The path of the list, the detail paths start with it.
+            parameter_name: The name of the id in the path, `processID` for processes.
             ids: The ids the user may access.
         """
         # an enum needs at least one value in OpenAPI, without objects the id stays open
         if not ids:
             return
         for path, path_item in paths.items():
-            if not path.startswith(f"{list_path}{{id}}/"):
+            if not path.startswith(f"{list_path}/{{{parameter_name}}}"):
                 continue
             for operation in path_item.values():
                 for parameter in operation.get("parameters", []):
-                    if parameter["in"] == "path" and parameter["name"] == "id":
+                    if parameter["in"] == "path" and parameter["name"] == parameter_name:
                         parameter["schema"]["enum"] = ids
 
     def map_execution_paths(self, processes: list[Process], responses: dict) -> dict:
         """Maps each process to its own execution path. OpenAPI matches a concrete path
-        before a templated one, so for this process it wins over the generic `{id}`.
+        before a templated one, so for this process it wins over the generic `{processID}`.
 
         Args:
             processes: The executable processes with their `process_detail`.
@@ -54,7 +57,7 @@ class OpenApiMapper:
         """
         return {
             reverse(
-                f"{central_app_label}:process-execution", kwargs={"pk": process.pk}
+                f"{central_app_label}:process-execution", kwargs={"processID": process.algorithm_id}
             ): self.map_execution_path(process.process_detail, responses)
             for process in processes
         }

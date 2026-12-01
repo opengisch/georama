@@ -58,18 +58,24 @@ def buffer_process_detail():
 
 @pytest.fixture
 def generated_paths():
-    """The paths as drf-spectacular generates them, the `id` is open on all of them."""
+    """The paths as drf-spectacular generates them, the ids are open on all of them."""
     yield {
-        "/processes/processes/": {"get": {"parameters": []}},
-        "/processes/processes/{id}/": {
-            "get": {"parameters": [{"in": "path", "name": "id", "schema": {"type": "string"}}]}
+        "/processes/processes": {"get": {"parameters": []}},
+        "/processes/processes/{processID}": {
+            "get": {
+                "parameters": [{"in": "path", "name": "processID", "schema": {"type": "string"}}]
+            }
         },
-        "/processes/processes/{id}/execution/": {
-            "get": {"parameters": [{"in": "path", "name": "id", "schema": {"type": "string"}}]},
-            "post": {"parameters": [{"in": "path", "name": "id", "schema": {"type": "string"}}]},
+        "/processes/processes/{processID}/execution": {
+            "get": {
+                "parameters": [{"in": "path", "name": "processID", "schema": {"type": "string"}}]
+            },
+            "post": {
+                "parameters": [{"in": "path", "name": "processID", "schema": {"type": "string"}}]
+            },
         },
-        "/processes/jobs/{id}/": {
-            "get": {"parameters": [{"in": "path", "name": "id", "schema": {"type": "string"}}]}
+        "/processes/jobs/{jobId}": {
+            "get": {"parameters": [{"in": "path", "name": "jobId", "schema": {"type": "string"}}]}
         },
     }
 
@@ -85,10 +91,9 @@ class TestOpenApiMapper:
 
         paths = OpenApiMapper().map_execution_paths([process], responses)
 
-        # the process is reached by its own path, its title tells which one it is
-        execution = paths["/processes/processes/6f1c0f3e-0000-4000-8000-000000000001/execution/"][
-            "post"
-        ]
+        # the process is reached by its own path with its algorithm id, the title tells
+        # which one it is
+        execution = paths["/processes/processes/native:buffer/execution"]["post"]
         assert execution["operationId"] == "execute_native:buffer"
         assert execution["summary"] == "Buffer"
         assert execution["responses"] == responses
@@ -188,31 +193,31 @@ class TestOpenApiMapper:
 
     def test_id_offers_the_ids_below_the_list_path(self, generated_paths):
         OpenApiMapper.restrict_id_parameters(
-            generated_paths, "/processes/processes/", ["buffer-id", "merge-id"]
+            generated_paths, "/processes/processes", "processID", ["native:buffer", "native:merge"]
         )
 
         assert generated_paths == {
             # the list has no id at all
-            "/processes/processes/": {"get": {"parameters": []}},
+            "/processes/processes": {"get": {"parameters": []}},
             # the detail and the execution of the processes offer the ids
-            "/processes/processes/{id}/": {
+            "/processes/processes/{processID}": {
                 "get": {
                     "parameters": [
                         {
                             "in": "path",
-                            "name": "id",
-                            "schema": {"type": "string", "enum": ["buffer-id", "merge-id"]},
+                            "name": "processID",
+                            "schema": {"type": "string", "enum": ["native:buffer", "native:merge"]},
                         }
                     ]
                 }
             },
-            "/processes/processes/{id}/execution/": {
+            "/processes/processes/{processID}/execution": {
                 "get": {
                     "parameters": [
                         {
                             "in": "path",
-                            "name": "id",
-                            "schema": {"type": "string", "enum": ["buffer-id", "merge-id"]},
+                            "name": "processID",
+                            "schema": {"type": "string", "enum": ["native:buffer", "native:merge"]},
                         }
                     ]
                 },
@@ -220,22 +225,26 @@ class TestOpenApiMapper:
                     "parameters": [
                         {
                             "in": "path",
-                            "name": "id",
-                            "schema": {"type": "string", "enum": ["buffer-id", "merge-id"]},
+                            "name": "processID",
+                            "schema": {"type": "string", "enum": ["native:buffer", "native:merge"]},
                         }
                     ]
                 },
             },
             # the jobs are below another list, their id stays open
-            "/processes/jobs/{id}/": {
-                "get": {"parameters": [{"in": "path", "name": "id", "schema": {"type": "string"}}]}
+            "/processes/jobs/{jobId}": {
+                "get": {
+                    "parameters": [{"in": "path", "name": "jobId", "schema": {"type": "string"}}]
+                }
             },
         }
 
     def test_id_stays_open_without_ids(self, generated_paths):
         # OpenAPI doesn't allow an empty enum, without any process the id stays as it is
-        OpenApiMapper.restrict_id_parameters(generated_paths, "/processes/processes/", [])
+        OpenApiMapper.restrict_id_parameters(
+            generated_paths, "/processes/processes", "processID", []
+        )
 
-        assert generated_paths["/processes/processes/{id}/"]["get"]["parameters"][0]["schema"] == {
-            "type": "string"
-        }
+        assert generated_paths["/processes/processes/{processID}"]["get"]["parameters"][0][
+            "schema"
+        ] == {"type": "string"}

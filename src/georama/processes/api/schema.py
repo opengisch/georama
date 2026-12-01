@@ -43,13 +43,14 @@ async def aextend_paths(paths: dict, request) -> None:
     open_api_mapper = OpenApiMapper()
     process_list_path = reverse("processes:process-list")
     open_api_mapper.restrict_id_parameters(
-        paths, process_list_path, [str(process.pk) for process in processes]
+        paths, process_list_path, "processID", [process.algorithm_id for process in processes]
     )
     open_api_mapper.restrict_id_parameters(
         paths,
         reverse("processes:process-input-list"),
+        "id",
         [str(process_input.pk) async for process_input in process_inputs],
     )
     # a process answers like any execution, only its request differs
-    execution_responses = paths[f"{process_list_path}{{id}}/execution/"]["post"]["responses"]
+    execution_responses = paths[f"{process_list_path}/{{processID}}/execution"]["post"]["responses"]
     paths.update(open_api_mapper.map_execution_paths(processes, execution_responses))

@@ -84,6 +84,16 @@ class SchemaSerializer(OgcApiSerializer):
         )
         return fields
 
+    def to_representation(self, instance: Schema) -> dict:
+        representation = super().to_representation(instance)
+        if representation.get("oneOf") == []:
+            # JSON Schema wants at least one entry in `oneOf`. A choice without options,
+            # like a layer input the user has no fitting process input for, accepts no
+            # value at all, and that is what `not: {}` says
+            del representation["oneOf"]
+            representation["not"] = {}
+        return representation
+
 
 class InputDescriptionSerializer(OgcApiSerializer):
     """An input of a process. With `maxOccurs` other than 1 it takes a list of values."""

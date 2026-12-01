@@ -16,12 +16,12 @@ def served_buffer(state_queue, buffer_process_description):
 @pytest.mark.django_db
 class TestLanding:
     def test_links_the_api_definition_and_its_documentation(self, client):
-        response = client.get("/processes/?f=json")
+        response = client.get("/processes?f=json")
 
         links = response.json()["links"]
         # a client finds the OpenAPI document by its relation, not by a fixed path
         assert {
-            "href": "http://testserver/processes/schema/?f=json",
+            "href": "http://testserver/processes/schema?f=json",
             "rel": "service-desc",
             "type": "application/vnd.oai.openapi+json;version=3.0",
             "hreflang": "en",
@@ -29,14 +29,14 @@ class TestLanding:
         } in links
         # a human gets two ways to read it
         assert {
-            "href": "http://testserver/processes/schema/swagger/",
+            "href": "http://testserver/processes/schema/swagger",
             "rel": "service-doc",
             "type": "text/html",
             "hreflang": "en",
             "title": "The API documentation (Swagger)",
         } in links
         assert {
-            "href": "http://testserver/processes/schema/redoc/",
+            "href": "http://testserver/processes/schema/redoc",
             "rel": "service-doc",
             "type": "text/html",
             "hreflang": "en",
@@ -46,9 +46,9 @@ class TestLanding:
     @pytest.mark.parametrize(
         "url",
         [
-            "/processes/schema/?f=json",
-            "/processes/schema/swagger/",
-            "/processes/schema/redoc/",
+            "/processes/schema?f=json",
+            "/processes/schema/swagger",
+            "/processes/schema/redoc",
         ],
     )
     def test_linked_documents_are_there_for_anonymous(self, client, state_queue, url):
@@ -58,8 +58,8 @@ class TestLanding:
     @pytest.mark.parametrize(
         "url, script",
         [
-            ("/processes/schema/swagger/", "/static/drf_spectacular_sidecar/swagger-ui-dist/"),
-            ("/processes/schema/redoc/", "/static/drf_spectacular_sidecar/redoc/bundles/"),
+            ("/processes/schema/swagger", "/static/drf_spectacular_sidecar/swagger-ui-dist/"),
+            ("/processes/schema/redoc", "/static/drf_spectacular_sidecar/redoc/bundles/"),
         ],
     )
     def test_documentation_comes_from_the_installed_sidecar(self, client, url, script):
@@ -73,7 +73,7 @@ class TestLanding:
 @pytest.mark.django_db
 class TestConformance:
     def test_conforms_to_openapi(self, client):
-        response = client.get("/processes/conformance/?f=json")
+        response = client.get("/processes/conformance?f=json")
 
         assert (
             "http://www.opengis.net/spec/ogcapi-processes-1/1.0/conf/oas30"
@@ -85,7 +85,7 @@ class TestConformance:
 class TestOpenApiDocument:
     def test_is_valid_openapi(self, client, served_buffer, buffer_process, rivers_process_input):
         # the runtime additions are in, the process path and the id enums
-        response = client.get("/processes/schema/?f=json")
+        response = client.get("/processes/schema?f=json")
 
         # raises if the document breaks the OpenAPI 3.0 specification
         validate_schema(response.json())
@@ -98,10 +98,10 @@ class TestOpenApiDocument:
         rivers_process_input,
         project_global_organisation,
     ):
-        response = client.get("/processes/schema/?f=json")
+        response = client.get("/processes/schema?f=json")
 
         execution = response.json()["paths"][
-            f"/processes/processes/{buffer_process.pk}/execution/"
+            f"/processes/processes/{buffer_process.algorithm_id}/execution"
         ]["post"]
         assert execution["summary"] == "Buffer"
         # the request tells the inputs of the buffer, the layer input offers the rivers
@@ -127,23 +127,26 @@ class TestOpenApiDocument:
         process = Process.objects.create(algorithm_id="native:buffer", public=False)
 
         # anonymous doesn't learn about it
-        response = client.get("/processes/schema/?f=json")
-        assert f"/processes/processes/{process.pk}/execution/" not in response.json()["paths"]
+        response = client.get("/processes/schema?f=json")
+        assert (
+            f"/processes/processes/{process.algorithm_id}/execution" not in response.json()["paths"]
+        )
 
         # the user may execute it once permitted, so its path shows up
         assign_perm("execute_process", user_with_membership_global, process)
         client.force_login(user_with_membership_global)
-        response = client.get("/processes/schema/?f=json")
-        assert f"/processes/processes/{process.pk}/execution/" in response.json()["paths"]
+        response = client.get("/processes/schema?f=json")
+        assert f"/processes/processes/{process.algorithm_id}/execution" in response.json()["paths"]
 
     def test_process_is_not_described_without_worker(self, client, state_queue, buffer_process):
         # the process is published, but no process-worker is alive which serves it
         state_queue.process_descriptions = ProcessDescriptions()
 
-        response = client.get("/processes/schema/?f=json")
+        response = client.get("/processes/schema?f=json")
 
         assert (
-            f"/processes/processes/{buffer_process.pk}/execution/" not in response.json()["paths"]
+            f"/processes/processes/{buffer_process.algorithm_id}/execution"
+            not in response.json()["paths"]
         )
 
     def test_id_offers_the_accessible_processes_and_process_inputs(
@@ -154,40 +157,40 @@ class TestOpenApiDocument:
         rivers_process_input,
         lakes_process_input_non_public,
     ):
-        response = client.get("/processes/schema/?f=json")
+        response = client.get("/processes/schema?f=json")
 
         paths = response.json()["paths"]
         # the buffer is the one process anonymous may execute
-        assert paths["/processes/processes/{id}/"]["get"]["parameters"][1]["schema"]["enum"] == [
-            str(buffer_process.pk)
-        ]
+        assert paths["/processes/processes/{processID}"]["get"]["parameters"][1]["schema"][
+            "enum"
+        ] == [buffer_process.algorithm_id]
         # the rivers are public, the lakes are not
-        assert paths["/processes/process_inputs/{id}/"]["get"]["parameters"][1]["schema"][
+        assert paths["/processes/process_inputs/{id}"]["get"]["parameters"][1]["schema"][
             "enum"
         ] == [str(rivers_process_input.pk)]
         # the jobs stay open, a new job would be missing until the document is reloaded
-        assert "enum" not in paths["/processes/jobs/{id}/"]["get"]["parameters"][1]["schema"]
+        assert "enum" not in paths["/processes/jobs/{jobId}"]["get"]["parameters"][1]["schema"]
 
     @pytest.mark.parametrize(
         "path, method, status, component",
         [
-            ("/processes/", "get", "200", "Landing"),
-            ("/processes/conformance/", "get", "200", "Conformance"),
-            ("/processes/processes/", "get", "200", "Processes"),
-            ("/processes/processes/{id}/", "get", "200", "ProcessDetail"),
-            ("/processes/processes/{id}/", "get", "404", "ExceptionDocument"),
-            ("/processes/processes/{id}/execution/", "post", "201", "StatusInfo"),
-            ("/processes/processes/{id}/execution/", "post", "400", "ExceptionDocument"),
-            ("/processes/jobs/", "get", "200", "Jobs"),
-            ("/processes/jobs/{id}/", "get", "200", "StatusInfo"),
-            ("/processes/jobs/{id}/results/", "get", "404", "ExceptionDocument"),
+            ("/processes", "get", "200", "Landing"),
+            ("/processes/conformance", "get", "200", "Conformance"),
+            ("/processes/processes", "get", "200", "Processes"),
+            ("/processes/processes/{processID}", "get", "200", "ProcessDetail"),
+            ("/processes/processes/{processID}", "get", "404", "ExceptionDocument"),
+            ("/processes/processes/{processID}/execution", "post", "201", "StatusInfo"),
+            ("/processes/processes/{processID}/execution", "post", "400", "ExceptionDocument"),
+            ("/processes/jobs", "get", "200", "Jobs"),
+            ("/processes/jobs/{jobId}", "get", "200", "StatusInfo"),
+            ("/processes/jobs/{jobId}/results", "get", "404", "ExceptionDocument"),
         ],
     )
     def test_answers_are_the_ogc_api_documents(
         self, client, state_queue, path, method, status, component
     ):
         # no process-worker is alive, the generic paths are there anyway
-        response = client.get("/processes/schema/?f=json")
+        response = client.get("/processes/schema?f=json")
 
         # the documents of the OGC API, not the models of Georama and not as a page
         # wrapped into a list
@@ -201,22 +204,22 @@ class TestOpenApiDocument:
         [
             # adrf calls the actions `alist` and `aretrieve`, the list must still be
             # named as list or both collide and one gets a number
-            ("/processes/jobs/", "jobs_list"),
-            ("/processes/jobs/{id}/", "jobs_retrieve"),
-            ("/processes/processes/", "processes_list"),
-            ("/processes/processes/{id}/", "processes_retrieve"),
+            ("/processes/jobs", "jobs_list"),
+            ("/processes/jobs/{jobId}", "jobs_retrieve"),
+            ("/processes/processes", "processes_list"),
+            ("/processes/processes/{processID}", "processes_retrieve"),
             # results and the output share the path without parameters
-            ("/processes/jobs/{id}/results/", "jobs_results_retrieve"),
-            ("/processes/jobs/{id}/results/{output_id}/", "jobs_results_output_retrieve"),
+            ("/processes/jobs/{jobId}/results", "jobs_results_retrieve"),
+            ("/processes/jobs/{jobId}/results/{output_id}", "jobs_results_output_retrieve"),
         ],
     )
     def test_operations_are_named_without_numbers(self, client, state_queue, path, operation_id):
-        response = client.get("/processes/schema/?f=json")
+        response = client.get("/processes/schema?f=json")
 
         assert response.json()["paths"][path]["get"]["operationId"] == operation_id
 
     def test_ogc_api_components_have_no_developer_notes(self, client, state_queue):
-        response = client.get("/processes/schema/?f=json")
+        response = client.get("/processes/schema?f=json")
 
         # drf-spectacular takes the first docstring up the MRO, the list tells about itself
         # and not about how the base serializer leaves out `null`
@@ -225,10 +228,10 @@ class TestOpenApiDocument:
         )
 
     def test_ogc_api_operations_have_no_developer_notes(self, client, state_queue):
-        response = client.get("/processes/schema/?f=json")
+        response = client.get("/processes/schema?f=json")
 
         # without its own description the job list showed the docstring of
         # `OgcApiExceptionMixin`, the first mixin of the viewset
-        assert response.json()["paths"]["/processes/jobs/"]["get"]["description"] == (
+        assert response.json()["paths"]["/processes/jobs"]["get"]["description"] == (
             "The jobs the user executed."
         )

@@ -45,7 +45,7 @@ class TestJobMapper:
             outputs={
                 "OUTPUT": Link(
                     href="http://testserver/processes/jobs/"
-                    "6f1c0f3e-0000-4000-8000-000000000001/results/OUTPUT/",
+                    "6f1c0f3e-0000-4000-8000-000000000001/results/OUTPUT",
                     type="application/geo+json",
                 ),
                 "FEATURE_COUNT": 3,
@@ -95,18 +95,18 @@ class TestJobMapper:
             updated=finished,
             links=[
                 # the job points to itself, so the client can keep asking about it
-                Link(rel="self", href=f"{job_url}/", type="application/json", title="Job status"),
+                Link(rel="self", href=job_url, type="application/json", title="Job status"),
                 # and since it is done, to its results as well
                 Link(
                     rel="http://www.opengis.net/def/rel/ogc/1.0/results",
-                    href=f"{job_url}/results/",
+                    href=f"{job_url}/results",
                     type="application/json",
                     title="Job results",
                 ),
                 # the file can be downloaded right from the status
                 Link(
                     rel="enclosure",
-                    href=f"{job_url}/results/OUTPUT/",
+                    href=f"{job_url}/results/OUTPUT",
                     type="application/geo+json",
                     title="OUTPUT",
                 ),

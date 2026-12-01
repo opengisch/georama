@@ -158,7 +158,7 @@ services:
     image: opengisch/qgis-server-light:pr-40-exporter
     environment:
       - "QSL_DATA_ROOT=/io/data"
-      - "QSL_EXPORTER_LOG_LEVEL=${QSL_LOG_LEVEL:-info}"
+      - "QSL_EXPORTER_LOG_LEVEL=${QSL_EXPORTER_LOG_LEVEL:-info}"
       - "PGSERVICEFILE=/io/pg_service.conf"
     ports:
       - "127.0.0.1:5000:5000"

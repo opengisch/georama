@@ -89,7 +89,9 @@ class Process(models.Model):
         return f"{self.title} ({self.algorithm_id})"
 
     def get_absolute_url(self):
-        return reverse(f"{central_app_label}:process-detail", kwargs={"pk": self.pk})
+        return reverse(
+            f"{central_app_label}:process-detail", kwargs={"processID": self.algorithm_id}
+        )
 
     @property
     def served(self) -> bool:

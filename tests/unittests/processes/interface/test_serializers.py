@@ -371,7 +371,7 @@ class TestResultsSerializer:
         results = Results(
             outputs={
                 "OUTPUT": Link(
-                    href="http://testserver/processes/jobs/1/results/OUTPUT/",
+                    href="http://testserver/processes/jobs/1/results/OUTPUT",
                     type="application/geo+json",
                 ),
                 "CONCATENATION": "Limmat",
@@ -381,7 +381,7 @@ class TestResultsSerializer:
         # a file is a link, a literal is the value itself
         assert ResultsSerializer(results).data == {
             "OUTPUT": {
-                "href": "http://testserver/processes/jobs/1/results/OUTPUT/",
+                "href": "http://testserver/processes/jobs/1/results/OUTPUT",
                 "type": "application/geo+json",
             },
             "CONCATENATION": "Limmat",

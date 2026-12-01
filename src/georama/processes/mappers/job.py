@@ -25,7 +25,7 @@ class JobMapper:
         links = [
             Link(
                 rel="self",
-                href=self.absolute_uri(reverse("processes:job-detail", kwargs={"pk": job.pk})),
+                href=self.absolute_uri(reverse("processes:job-detail", kwargs={"jobId": job.pk})),
                 type="application/json",
                 title="Job status",
             )

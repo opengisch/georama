@@ -43,7 +43,10 @@ class ProcessDescriptionMapper(LayerInputMapper):
                     type="application/json",
                     rel="self",
                     href=self.absolute_uri(
-                        reverse(f"{central_app_label}:process-detail", kwargs={"pk": process.pk})
+                        reverse(
+                            f"{central_app_label}:process-detail",
+                            kwargs={"processID": process.algorithm_id},
+                        )
                     ),
                     href_lang="en",
                     title=gettext("Process description"),
@@ -52,7 +55,10 @@ class ProcessDescriptionMapper(LayerInputMapper):
                     type="application/json",
                     rel="execution",
                     href=self.absolute_uri(
-                        reverse(f"{central_app_label}:process-execution", kwargs={"pk": process.pk})
+                        reverse(
+                            f"{central_app_label}:process-execution",
+                            kwargs={"processID": process.algorithm_id},
+                        )
                     ),
                     href_lang="en",
                     title=gettext("Process execution"),

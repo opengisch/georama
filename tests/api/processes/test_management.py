@@ -28,7 +28,7 @@ class TestPublishProcess:
         )
 
         response = admin_client.post(
-            "/processes/manage/processes/?f=json", {"algorithm_id": "native:buffer"}, format="json"
+            "/processes/manage/processes?f=json", {"algorithm_id": "native:buffer"}, format="json"
         )
 
         assert response.status_code == 201
@@ -53,7 +53,7 @@ class TestPublishProcess:
         state_queue.process_descriptions = process_descriptions
 
         response = admin_client.post(
-            "/processes/manage/processes/?f=json", {"algorithm_id": "native:buffer"}, format="json"
+            "/processes/manage/processes?f=json", {"algorithm_id": "native:buffer"}, format="json"
         )
 
         assert response.status_code == 400
@@ -70,7 +70,7 @@ class TestPublishProcess:
         )
 
         response = admin_client.post(
-            "/processes/manage/processes/?f=json", {"algorithm_id": "native:buffer"}, format="json"
+            "/processes/manage/processes?f=json", {"algorithm_id": "native:buffer"}, format="json"
         )
 
         assert response.status_code == 400
@@ -99,7 +99,7 @@ class TestNonPublishedProcesses:
             ]
         )
 
-        response = admin_client.get("/processes/manage/processes/non_published/?f=json")
+        response = admin_client.get("/processes/manage/processes/non_published?f=json")
 
         # buffer is published already, the file downloader is for Georama itself
         assert [process["id"] for process in response.json()["results"]] == [
@@ -114,7 +114,7 @@ class TestPublishProcessInput:
 
         # publishing the datasource again keeps the existing process input
         response = admin_client.post(
-            "/processes/manage/process_inputs/publish_from_datasource/?f=json",
+            "/processes/manage/process_inputs/publish_from_datasource?f=json",
             {"pk": str(datasource.pk)},
             format="json",
         )
@@ -138,7 +138,7 @@ class TestManageJob:
             qsl_job_parameters={"process_id": "native:buffer", "inputs": [], "outputs": []},
         )
 
-        response = admin_client.get(f"/processes/manage/jobs/{job.pk}/?f=json")
+        response = admin_client.get(f"/processes/manage/jobs/{job.pk}?f=json")
 
         # the request on the wire is only for debugging in the database
         assert response.status_code == 200
