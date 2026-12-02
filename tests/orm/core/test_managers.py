@@ -13,7 +13,7 @@ class TestLayerManager:
     def test_get_permitted_with_anonymous_has_no_access(self, global_wms_layer_public_queryable):
         assert (
             WmsLayer.objects.get_permitted(
-                None, AnonymousUser, ["view_published_wms_layer"]
+                None, AnonymousUser(), ["view_published_wms_layer"]
             ).count()
             == 0
         )
@@ -53,7 +53,7 @@ class TestLayerManager:
     ):
         assert (
             WmsLayer.objects.get_public_or_permitted(
-                None, AnonymousUser, ["view_published_wms_layer"]
+                None, AnonymousUser(), ["view_published_wms_layer"]
             ).count()
             == 1
         )
@@ -64,7 +64,7 @@ class TestLayerManager:
     ):
         assert (
             WmsLayer.objects.get_public_or_permitted(
-                None, AnonymousUser, ["view_published_wms_layer"]
+                None, AnonymousUser(), ["view_published_wms_layer"]
             ).count()
             == 0
         )
@@ -102,7 +102,7 @@ class TestLayerManager:
     def test_accessible_layers_does_not_evaluate_public(self, global_wms_layer_public_queryable):
         assert (
             WmsLayer.objects.accessible_objects(
-                None, AnonymousUser, ["view_published_wms_layer"], include_public=False
+                None, AnonymousUser(), ["view_published_wms_layer"], include_public=False
             ).count()
             == 0
         )
@@ -111,7 +111,7 @@ class TestLayerManager:
     def test_accessible_layers_evaluate_public(self, global_wms_layer_public_queryable):
         assert (
             WmsLayer.objects.accessible_objects(
-                None, AnonymousUser, ["view_published_wms_layer"], include_public=True
+                None, AnonymousUser(), ["view_published_wms_layer"], include_public=True
             ).count()
             == 1
         )
@@ -122,7 +122,7 @@ class TestLayerManager:
     ):
         assert (
             WmsLayer.objects.accessible_objects(
-                None, AnonymousUser, ["view_published_wms_layer"], include_public=True
+                None, AnonymousUser(), ["view_published_wms_layer"], include_public=True
             ).count()
             == 2
         )
@@ -134,7 +134,7 @@ class TestLayerManager:
         with pytest.raises(WmsLayer.DoesNotExist) as _:
             assert WmsLayer.objects.accessible_objects(
                 None,
-                AnonymousUser,
+                AnonymousUser(),
                 ["view_published_wms_layer"],
                 object_ids=[str(uuid4())],
                 include_public=True,
@@ -147,7 +147,7 @@ class TestLayerManager:
         with pytest.raises(WmsLayer.DoesNotExist) as _:
             WmsLayer.objects.accessible_objects(
                 None,
-                AnonymousUser,
+                AnonymousUser(),
                 ["view_published_wms_layer"],
                 object_ids=[str(uuid4()), global_wms_layer_public_queryable.id],
                 include_public=True,
@@ -161,7 +161,7 @@ class TestLayerManager:
         assert (
             WmsLayer.objects.accessible_objects(
                 None,
-                AnonymousUser,
+                AnonymousUser(),
                 ["view_published_wms_layer"],
                 object_ids=[str(global_wms_layer_public_queryable.id)],
                 include_public=True,
@@ -176,7 +176,7 @@ class TestLayerManager:
         with pytest.raises(PermissionError):
             WmsLayer.objects.accessible_objects(
                 None,
-                AnonymousUser,
+                AnonymousUser(),
                 ["view_published_wms_layer"],
                 object_ids=[str(global_wms_layer_non_public_queryable.id)],
                 include_public=True,

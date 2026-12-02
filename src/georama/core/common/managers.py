@@ -1,7 +1,7 @@
 from django.core.exceptions import ImproperlyConfigured
 from django.db import models
-from guardian.shortcuts import get_objects_for_user
 
+from georama.core.common.permissions import get_objects_for_user
 from georama.core.common.querysets import OrganisationalQuerySet
 from georama.core.models.organisation import Organisation
 
@@ -62,18 +62,20 @@ class PublicOrProtectedManager(OrganisationalManager):
     """
 
     def get_public_or_permitted(
-        self, organisation: Organisation, user, perms
+        self, organisation: Organisation | None, user, perms
     ) -> OrganisationalQuerySet:
         qs = self.get_queryset().organisation_objects(organisation)
-        return get_objects_for_user(user, perms, qs) | qs.filter(public=True)
+        return self.get_permitted(organisation, user, perms) | qs.filter(public=True)
 
-    def get_permitted(self, organisation: Organisation, user, perms) -> OrganisationalQuerySet:
+    def get_permitted(
+        self, organisation: Organisation | None, user, perms
+    ) -> OrganisationalQuerySet:
         qs = self.get_queryset().organisation_objects(organisation)
-        return get_objects_for_user(user, perms, qs)
+        return get_objects_for_user(user, perms, qs, organisation)
 
     def accessible_objects(
         self,
-        organisation: Organisation,
+        organisation: Organisation | None,
         user,
         perms: list[str],
         object_ids: list[str] | None = None,

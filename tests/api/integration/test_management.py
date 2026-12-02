@@ -25,6 +25,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 from xsdata.formats.dataclass.serializers import JsonSerializer
 
+from georama.core.factories import MembershipFactory
 from georama.features.factories import FeatureLayerFactory
 from georama.features.models import FeatureLayer
 from georama.integration.api import view_sets
@@ -352,6 +353,7 @@ def test_bulk_requires_action_permission(
 ):
     organisation.public_access = True
     organisation.save(update_fields=["public_access"])
+    MembershipFactory.create(user=user, organisation=organisation, is_active=True)
     selected = FeatureLayerFactory.create(datasource=organisation_vector, public=False)
     client = APIClient()
     if granted_permission:
@@ -388,6 +390,7 @@ def test_bulk_accepts_object_permission(
 ):
     organisation.public_access = True
     organisation.save(update_fields=["public_access"])
+    MembershipFactory.create(user=user, organisation=organisation, is_active=True)
     permitted = FeatureLayerFactory.create(datasource=organisation_vector, public=False)
     forbidden = FeatureLayerFactory.create(datasource=organisation_vector, public=False)
     # the user has no model permission, only the object permission on one layer

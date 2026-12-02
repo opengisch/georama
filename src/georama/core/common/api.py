@@ -20,7 +20,7 @@ from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.translation import gettext as _
 from drf_spectacular.plumbing import build_mock_request as original_build_mock_request
-from guardian.shortcuts import assign_perm, get_objects_for_user, remove_perm
+from guardian.shortcuts import assign_perm, remove_perm
 from httpx import RequestError
 from rest_framework import filters, renderers, status
 from rest_framework.decorators import action
@@ -35,6 +35,7 @@ from rest_framework.response import Response
 
 from georama.core.common.bulk_actions import BulkAction, DeleteBulkAction
 from georama.core.common.menu import ActionType, Breadcrumb, BreadcrumbAction
+from georama.core.common.permissions import get_objects_for_user
 from georama.core.common.remote_actions import RemoteAction, get_remote_action
 from georama.core.common.request import GeoramaDrfRequest
 from georama.core.common.serializers import (
@@ -358,7 +359,9 @@ class GeoramaTemplateViewSet(
         return [
             bulk_action
             for bulk_action in self.bulk_actions
-            if await bulk_action.is_available(self.request.user, queryset)
+            if await bulk_action.is_available(
+                self.request.user, self.request.georama_organisation, queryset
+            )
         ]
 
     def bound_remote_actions(self) -> list[RemoteAction]:
@@ -550,9 +553,13 @@ class GeoramaTemplateViewSet(
         Returns:
             The bulk action and the queryset of the selected objects it may run on.
         """
-        bulk_action = validated_data["action"]
+        bulk_action: BulkAction = validated_data["action"]
         queryset = await bulk_action.resolve(self, validated_data["ids"])
-        await bulk_action.check_permissions(self.request.user, queryset)
+        await bulk_action.check_permissions(
+            user=self.request.user,
+            organisation=self.request.georama_organisation,
+            queryset=queryset,
+        )
         return bulk_action, queryset
 
     @action(
@@ -669,12 +676,15 @@ class GeoramaObjPermMixin:
         if self.request.user.is_superuser:
             return queryset
         if self.request.user.is_authenticated:
-            qs = await sync_to_async(get_objects_for_user, thread_sensitive=True)(
-                self.request.user, self.required_obj_perms, klass=queryset, any_perm=True
-            ) | queryset.filter(public=True)
-        else:
-            qs = queryset.filter(public=True)
-        return qs
+            permitted = await sync_to_async(get_objects_for_user, thread_sensitive=True)(
+                self.request.user,
+                self.required_obj_perms,
+                queryset,
+                organisation=self.request.georama_organisation,
+                any_perm=True,
+            )
+            return permitted | queryset.filter(public=True)
+        return queryset.filter(public=True)
 
     async def afilter_queryset(self, queryset):
         """Additionally to the filters applied we always filter for the
