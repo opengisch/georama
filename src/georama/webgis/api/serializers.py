@@ -14,7 +14,6 @@ from georama.core.common.serializers import (
 )
 from georama.webgis.models import Theme, UrlShortener
 from georama.webgis.models.metadata import Metadata
-from georama.webgis.models.wms_layer import WmsLayer
 
 
 class MetadataSerializer(serializers.ModelSerializer):
@@ -43,21 +42,6 @@ class ThemeSerializer(NestedUpdateMixin, serializers.ModelSerializer):
             "project_id",
             "public",
             "preview",
-            "metadata",
-        ]
-        extra_kwargs = {"id": {"read_only": True}}
-
-
-class WmsLayerSerializer(serializers.ModelSerializer):
-    metadata = MetadataSerializer()
-
-    class Meta:
-        model = WmsLayer
-        fields = [
-            "id",
-            "datasource_id",
-            "extent_wgs84",
-            "is_queryable",
             "metadata",
         ]
         extra_kwargs = {"id": {"read_only": True}}
