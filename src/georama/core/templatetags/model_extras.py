@@ -38,6 +38,11 @@ def remote_action_count(action, item):
     return getattr(item, action.count_relation).count()
 
 
+@register.simple_tag
+def lookup_value(view, item):
+    return getattr(item, view.lookup_field)
+
+
 @register.simple_tag(takes_context=True)
 def querystring_remove(context, *keys):
     params = context["request"].GET.copy()

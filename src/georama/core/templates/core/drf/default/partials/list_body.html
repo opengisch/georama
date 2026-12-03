@@ -1,4 +1,4 @@
-{% load static i18n %}
+{% load static i18n model_extras %}
 <div class="pt-4 overflow-auto flex-grow-1">
     {% block list %}
         {% if object_list|length == 0 %}
@@ -91,7 +91,8 @@
                                                         {% blocktranslate asvar title trimmed %}
                                                             Show item details
                                                         {% endblocktranslate %}
-                                                        <a href="{% url view.url_name_show item.pk %}"
+                                                        {% lookup_value view item as item_lookup_value %}
+                                                        <a href="{% url view.url_name_show item_lookup_value %}"
                                                         class="btn btn-outline-primary"
                                                         role="button"
                                                         title="{{ title }}"
