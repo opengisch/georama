@@ -52,18 +52,56 @@ class PngPreviewField(Field):
 
 
 class NestedUpdateMixin:
+    """Lets a model serializer update its writable nested serializers together with the
+    instance itself.
+
+    DRF refuses nested writes on purpose, it can't know how the related objects belong
+    to the instance. Here they always hang on an attribute of the same name, so the
+    mixin hands each nested part to the update of its own serializer field and nobody
+    has to write the same update method in every app again.
+
+    Attributes:
+        nested_update_fields: The names of the nested serializer fields which are
+            updated on the related object behind the attribute of the same name.
+    """
+
     nested_update_fields: tuple[str, ...] = ()
 
     @transaction.atomic
     def update(self, instance, validated_data):
+        """Updates the instance and then the related objects of the nested fields, all
+        in one transaction so a failing nested part doesn't leave a half saved form.
+
+        Args:
+            instance: The model instance which is updated.
+            validated_data: The validated data including the nested parts.
+
+        Returns:
+            The updated instance.
+        """
+        # the nested parts have to leave validated_data before the default update
+        # runs, otherwise it trips over them like plain DRF does
         nested_data = {name: validated_data.pop(name, None) for name in self.nested_update_fields}
         instance = super().update(instance, validated_data)
         for name, data in nested_data.items():
+            # a partial update which didn't send this part leaves it alone
             if data is not None:
+                # for many=True fields the attribute is the related manager, the list
+                # serializer of that field has to know how to deal with it
                 self.fields[name].update(getattr(instance, name), data)
         return instance
 
     async def aupdate(self, instance, validated_data):
+        """Async entry point used by adrf, it runs the sync update in a thread since
+        transaction.atomic doesn't work in an async context.
+
+        Args:
+            instance: The model instance which is updated.
+            validated_data: The validated data including the nested parts.
+
+        Returns:
+            The updated instance.
+        """
         return await sync_to_async(self.update)(instance, validated_data)
 
 
