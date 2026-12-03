@@ -94,10 +94,11 @@ in the admin (Memberships, filter "active").
 In an organisation with public access everybody gets in, whatever the state of their
 membership.
 
-The state of a membership only decides whether a user may enter an organisation without
-public access. It doesn't grant or remove any permission on objects (themes, layers,
-...): those are assigned separately and stay as they are when a membership is activated
-or deactivated.
+The state of a membership also decides whether the permissions on objects (themes, layers,
+...) count. They only apply to superusers and to users with an active membership of the
+organisation. Without one, a user is treated as anonymous: they only see the public objects,
+and the permissions they were assigned are kept but have no effect until
+the membership is activated.
 
 ### Identity provider
 
@@ -133,8 +134,9 @@ or deactivated.
 The first login through the provider creates the user and a membership of the
 organisation of the requested host. With `false` the membership is inactive: the user is
 refused with a message that an administrator needs to approve it, until someone
-activates the membership in the admin (Memberships, filter "active: No"). This only
-matters for organisations which don't allow public access.
+activates the membership in the admin (Memberships, filter "active: No"). Besides the access
+to organisations without public access, an inactive membership also disables the object
+permissions of the user.
 
 See [Organisation access](#organisation-access) for what the approval covers.
 
