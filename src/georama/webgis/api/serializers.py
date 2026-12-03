@@ -7,13 +7,13 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ValidationError
 
 from georama.core.common.serializers import (
+    NestedUpdateMixin,
     ObjectPermissionSerializer,
     PermissionActionSerializer,
     PngPreviewField,
 )
 from georama.webgis.models import Theme, UrlShortener
 from georama.webgis.models.metadata import Metadata
-from georama.webgis.models.wms_layer import WmsLayer
 
 
 class MetadataSerializer(serializers.ModelSerializer):
@@ -30,7 +30,8 @@ class MetadataSerializer(serializers.ModelSerializer):
         extra_kwargs = {"id": {"read_only": True}}
 
 
-class ThemeSerializer(serializers.ModelSerializer):
+class ThemeSerializer(NestedUpdateMixin, serializers.ModelSerializer):
+    nested_update_fields = ("metadata",)
     preview = PngPreviewField(width=250, height=250, required=False, label=_("preview"))
     metadata = MetadataSerializer()
 
@@ -41,21 +42,6 @@ class ThemeSerializer(serializers.ModelSerializer):
             "project_id",
             "public",
             "preview",
-            "metadata",
-        ]
-        extra_kwargs = {"id": {"read_only": True}}
-
-
-class WmsLayerSerializer(serializers.ModelSerializer):
-    metadata = MetadataSerializer()
-
-    class Meta:
-        model = WmsLayer
-        fields = [
-            "id",
-            "datasource_id",
-            "extent_wgs84",
-            "is_queryable",
             "metadata",
         ]
         extra_kwargs = {"id": {"read_only": True}}

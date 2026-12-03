@@ -1,13 +1,12 @@
 from adrf import serializers
-from asgiref.sync import sync_to_async
 from django.contrib.auth import get_user_model
-from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ValidationError
 from rest_framework.serializers import PrimaryKeyRelatedField
 from rest_framework.utils import html
 
 from georama.core.common.serializers import (
+    NestedUpdateMixin,
     ObjectPermissionSerializer,
     PermissionActionSerializer,
 )
@@ -64,7 +63,8 @@ class FieldSerializer(serializers.ModelSerializer):
         return super().to_internal_value(data)
 
 
-class FeatureLayerSerializer(serializers.ModelSerializer):
+class FeatureLayerSerializer(NestedUpdateMixin, serializers.ModelSerializer):
+    nested_update_fields = ("metadata", "fields")
     metadata = MetadataSerializer()
     datasource = PrimaryKeyRelatedField(read_only=True)
     fields = FieldSerializer(
@@ -87,20 +87,6 @@ class FeatureLayerSerializer(serializers.ModelSerializer):
             "fields",
         ]
         extra_kwargs = {"id": {"read_only": True}}
-
-    @transaction.atomic
-    def update(self, instance, validated_data):
-        metadata_data = validated_data.pop("metadata", None)
-        fields_data = validated_data.pop("fields", None)
-        instance = super().update(instance, validated_data)
-        if metadata_data is not None:
-            MetadataSerializer().update(instance.metadata, metadata_data)
-        if fields_data is not None:
-            self.fields["fields"].update(instance.fields, fields_data)
-        return instance
-
-    async def aupdate(self, instance, validated_data):
-        return await sync_to_async(self.update)(instance, validated_data)
 
 
 class FeatureLayerPermissionSerializer(serializers.Serializer):
