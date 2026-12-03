@@ -1,13 +1,13 @@
 from adrf import serializers
-from asgiref.sync import sync_to_async
 from django.conf import settings
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError
 from django.urls import reverse
 from django.utils.crypto import get_random_string
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ValidationError
 
 from georama.core.common.serializers import (
+    NestedUpdateMixin,
     ObjectPermissionSerializer,
     PermissionActionSerializer,
     PngPreviewField,
@@ -31,7 +31,8 @@ class MetadataSerializer(serializers.ModelSerializer):
         extra_kwargs = {"id": {"read_only": True}}
 
 
-class ThemeSerializer(serializers.ModelSerializer):
+class ThemeSerializer(NestedUpdateMixin, serializers.ModelSerializer):
+    nested_update_fields = ("metadata",)
     preview = PngPreviewField(width=250, height=250, required=False, label=_("preview"))
     metadata = MetadataSerializer()
 
@@ -45,17 +46,6 @@ class ThemeSerializer(serializers.ModelSerializer):
             "metadata",
         ]
         extra_kwargs = {"id": {"read_only": True}}
-
-    @transaction.atomic
-    def update(self, instance, validated_data):
-        metadata_data = validated_data.pop("metadata", None)
-        instance = super().update(instance, validated_data)
-        if metadata_data is not None:
-            self.fields["metadata"].update(instance.metadata, metadata_data)
-        return instance
-
-    async def aupdate(self, instance, validated_data):
-        return await sync_to_async(self.update)(instance, validated_data)
 
 
 class WmsLayerSerializer(serializers.ModelSerializer):

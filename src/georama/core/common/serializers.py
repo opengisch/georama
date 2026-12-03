@@ -3,7 +3,9 @@ import binascii
 import struct
 
 from adrf import serializers
+from asgiref.sync import sync_to_async
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ValidationError
 from rest_framework.fields import Field, empty
@@ -47,6 +49,22 @@ class PngPreviewField(Field):
                 % {"width": self.width, "height": self.height}
             )
         return image
+
+
+class NestedUpdateMixin:
+    nested_update_fields: tuple[str, ...] = ()
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        nested_data = {name: validated_data.pop(name, None) for name in self.nested_update_fields}
+        instance = super().update(instance, validated_data)
+        for name, data in nested_data.items():
+            if data is not None:
+                self.fields[name].update(getattr(instance, name), data)
+        return instance
+
+    async def aupdate(self, instance, validated_data):
+        return await sync_to_async(self.update)(instance, validated_data)
 
 
 class ObjectPermissionSerializer(serializers.Serializer):
