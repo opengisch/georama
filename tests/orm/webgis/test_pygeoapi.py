@@ -41,6 +41,10 @@ class TestWritePermissions:
         assert PygeoapiServerWebGIS().is_editable(
             global_webgis_wms_layer_non_public_theme, permission_checker
         )
+        # with exactly the one write granted on the theme, not all three of them
+        assert PygeoapiServerWebGIS().granted_write_perms(
+            global_webgis_wms_layer_non_public_theme, permission_checker
+        ) == {permission}
 
     @pytest.mark.django_db
     def test_view_permission_does_not_allow_writing(
