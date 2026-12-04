@@ -1,4 +1,5 @@
 import json
+import logging
 import os.path
 from functools import partial
 from http import HTTPStatus
@@ -295,9 +296,9 @@ class PygeoapiServer(View):
             else:
                 raise BadRequest()
         elif request.method == "OPTIONS":
-            _ = self.get_collection_or_404_or_403(
+            feature_layer = self.get_collection_or_404_or_403(
                 collection_id, self.perm_view, include_public=True
-            )
+            ).get()
             response_ = self.execute_from_django(
                 itemtypes_api.manage_collection_item,
                 request,
@@ -306,6 +307,7 @@ class PygeoapiServer(View):
                 skip_valid_check=True,
                 collection_id=collection_id,
             )
+            self.overwrite_allow(response_, feature_layer, "/items")
         else:
             raise BadRequest()
 
@@ -359,9 +361,9 @@ class PygeoapiServer(View):
                 collection_id=collection_id,
             )
         elif request.method == "OPTIONS":
-            _ = self.get_collection_or_404_or_403(
+            feature_layer = self.get_collection_or_404_or_403(
                 collection_id, self.perm_view, include_public=True
-            )
+            ).get()
             response_ = self.execute_from_django(
                 itemtypes_api.manage_collection_item,
                 request,
@@ -371,6 +373,7 @@ class PygeoapiServer(View):
                 skip_valid_check=True,
                 collection_id=collection_id,
             )
+            self.overwrite_allow(response_, feature_layer, "/items/{featureId}")
         else:
             raise BadRequest()
 
@@ -441,7 +444,15 @@ class PygeoapiServer(View):
             server_config["resources"][self.collection_key(feature_layer)] = self.create_resource(
                 feature_layer, permission_checker
             )
-        openapi_config = get_oas(server_config) if with_openapi else {}
+        openapi_config = {}
+        if with_openapi:
+            openapi_config = get_oas(server_config)
+            for feature_layer in feature_layers:
+                self.restrict_openapi_paths(
+                    openapi_config,
+                    self.collection_key(feature_layer),
+                    self.granted_write_perms(feature_layer, permission_checker),
+                )
         return server_config, openapi_config
 
     def accessible_feature_layers(
@@ -671,10 +682,116 @@ class PygeoapiServer(View):
         return str(feature_layer.identifier)
 
     def is_editable(self, feature_layer, permission_checker: ObjectPermissionChecker) -> bool:
-        return any(
-            p in permission_checker.get_perms(feature_layer)
-            for p in (self.perm_create, self.perm_update, self.perm_delete)
+        """Sets the one `editable` flag pygeoapi knows per provider, as soon as any write is
+        granted. Which write exactly is sorted out in the headers and the spec.
+
+        Args:
+            feature_layer: the layer behind the collection
+            permission_checker: the prefetched permissions of the requesting user
+
+        Returns:
+            True if the user may write to the collection in any way
+        """
+        return bool(self.granted_write_perms(feature_layer, permission_checker))
+
+    def granted_write_perms(
+        self, feature_layer, permission_checker: ObjectPermissionChecker
+    ) -> set[str]:
+        """The write permissions the user holds on a collection, the single source the
+        provider flag, the `Allow` header and the OpenAPI document all read from.
+
+        Args:
+            feature_layer: the layer behind the collection
+            permission_checker: the permissions of the requesting user
+
+        Returns:
+            the granted ones of create, update and delete, empty if the datasource can't
+            be written by pygeoapi anyway
+        """
+        if self.get_vector(feature_layer).driver.upper() != "POSTGRES":
+            # the OGR provider of pygeoapi which is patched by us
+            # does not implement create / update / delete
+            logging.debug(
+                f"The layer {feature_layer} was configured in Georama as editable but "
+                f"thats currently not supported due to restrictions"
+            )
+            return set()
+        return {
+            perm
+            for perm in (self.perm_create, self.perm_update, self.perm_delete)
+            if self.has_write_perm(feature_layer, perm, permission_checker)
+        }
+
+    def has_write_perm(
+        self, feature_layer, perm: str, permission_checker: ObjectPermissionChecker
+    ) -> bool:
+        """Looks up a single write permission on the layer itself. Mounts which grant
+        writing on something else override it, e.g. the webgis one asks the theme.
+
+        Args:
+            feature_layer: the layer behind the collection
+            perm: the write permission in question
+            permission_checker: the permissions of the requesting user
+
+        Returns:
+            True if the user holds the permission
+        """
+        return perm in permission_checker.get_perms(feature_layer)
+
+    def write_perms_by_path(self) -> dict[str, dict[str, str]]:
+        """Which write method lives on which path below a collection and which permission
+        grants it. The paths are the ones pygeoapi uses in its OpenAPI document, so the
+        `Allow` header and the spec read from the very same lookup.
+
+        Returns:
+            path suffix below the collection to HTTP method to permission
+        """
+        return {
+            "/items": {"POST": self.perm_create},
+            "/items/{featureId}": {"PUT": self.perm_update, "DELETE": self.perm_delete},
+        }
+
+    def overwrite_allow(self, response: HttpResponse, feature_layer, path: str):
+        """Puts only the granted write methods into the `Allow` header, pygeoapi announces
+        all of them once a provider is editable. Clients like GeoGirafe read it to
+        decide which edit tools they offer.
+
+        Args:
+            response: the OPTIONS answer of pygeoapi
+            feature_layer: the layer behind the collection
+            path: the key of `write_perms_by_path` the request went to
+        """
+        if not response.has_header("Allow"):
+            # pygeoapi sets it on a successful answer only, errors stay as they are
+            return
+        granted_perms = self.granted_write_perms(
+            feature_layer, ObjectPermissionChecker(self.request.user)
         )
+        write_methods = [
+            method
+            for method, perm in self.write_perms_by_path()[path].items()
+            if perm in granted_perms
+        ]
+        response["Allow"] = ", ".join(["HEAD", "GET", *write_methods])
+
+    def restrict_openapi_paths(
+        self, openapi_config: dict, collection_key: str, granted_perms: set[str]
+    ):
+        """Drops the write operations of a collection the user isn't granted from the
+        OpenAPI document, it is built per request anyway.
+
+        Args:
+            openapi_config: the OpenAPI document as pygeoapi built it
+            collection_key: the collection id the layer is served with
+            granted_perms: the write permissions the user holds on the layer
+        """
+        for path, perms_by_method in self.write_perms_by_path().items():
+            operations = openapi_config["paths"].get(f"/collections/{collection_key}{path}", {})
+            for method, perm in perms_by_method.items():
+                if perm not in granted_perms:
+                    # pygeoapi keys the operations lowercase, a missing one is fine since
+                    # it only adds writes to editable providers
+                    operations.pop(method.lower(), None)
 
     def get_vector(self, feature_layer) -> Vector:
         """The vector datasource the collection is served from."""

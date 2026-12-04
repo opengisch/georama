@@ -282,19 +282,40 @@ class TestPygeoapiServer:
         assert response.headers["Allow"] == "HEAD, GET"
 
     @pytest.mark.django_db
+    @pytest.mark.parametrize(
+        "user_fixture,allow",
+        [
+            # creating is the only write which happens on the items of a collection
+            pytest.param(
+                "user_with_membership_global_feature_layer_create_permission",
+                "HEAD, GET, POST",
+                id="create",
+            ),
+            # updating and deleting happen on a single item, so the items stay read only
+            pytest.param(
+                "user_with_membership_global_feature_layer_update_permission",
+                "HEAD, GET",
+                id="update",
+            ),
+            pytest.param(
+                "user_with_membership_global_feature_layer_delete_permission",
+                "HEAD, GET",
+                id="delete",
+            ),
+        ],
+    )
     def test_permitted_user_allowed_edit_options_nonpublic_collection_items(
-        self,
-        client,
-        global_feature_layer_nonpublic,
-        user_with_membership_global_feature_layer_create_permission,
+        self, request, client, global_feature_layer_nonpublic, user_fixture, allow
     ):
         assert FeatureLayer.objects.count() == 1
-        client.force_login(user_with_membership_global_feature_layer_create_permission)
+        # the user holds exactly one write permission next to the view permission
+        client.force_login(request.getfixturevalue(user_fixture))
         response = client.options(
             f"{self.url}/collections/{global_feature_layer_nonpublic.identifier}/items?f=json"
         )
         assert response.status_code == HTTP_200_OK
-        assert response.headers["Allow"] == "HEAD, GET, POST"
+        # pygeoapi would announce every write method here, Georama only the granted one
+        assert response.headers["Allow"] == allow
 
     @pytest.mark.django_db
     def test_anonymous_correct_options_public_collection_item_details(
@@ -335,14 +356,34 @@ class TestPygeoapiServer:
         assert response.headers["Allow"] == "HEAD, GET"
 
     @pytest.mark.django_db
+    @pytest.mark.parametrize(
+        "user_fixture,allow",
+        [
+            # creating happens on the items of a collection, the single item stays read only
+            pytest.param(
+                "user_with_membership_global_feature_layer_create_permission",
+                "HEAD, GET",
+                id="create",
+            ),
+            # updating and deleting are granted one by one, not as a pair
+            pytest.param(
+                "user_with_membership_global_feature_layer_update_permission",
+                "HEAD, GET, PUT",
+                id="update",
+            ),
+            pytest.param(
+                "user_with_membership_global_feature_layer_delete_permission",
+                "HEAD, GET, DELETE",
+                id="delete",
+            ),
+        ],
+    )
     def test_permitted_user_allowed_edit_options_nonpublic_collection_item_details(
-        self,
-        client,
-        global_feature_layer_nonpublic,
-        user_with_membership_global_feature_layer_create_permission,
+        self, request, client, global_feature_layer_nonpublic, user_fixture, allow
     ):
         assert FeatureLayer.objects.count() == 1
-        client.force_login(user_with_membership_global_feature_layer_create_permission)
+        # the user holds exactly one write permission next to the view permission
+        client.force_login(request.getfixturevalue(user_fixture))
         response = client.get(
             f"{self.url}/collections/{global_feature_layer_nonpublic.identifier}/items?f=json"
         )
@@ -353,7 +394,58 @@ class TestPygeoapiServer:
             f"{self.url}/collections/{global_feature_layer_nonpublic.identifier}/items/{test_item_id}?f=json"
         )
         assert response.status_code == HTTP_200_OK
-        assert response.headers["Allow"] == "HEAD, GET, PUT, DELETE"
+        # pygeoapi would announce PUT and DELETE together, Georama only the granted one
+        assert response.headers["Allow"] == allow
+
+    @pytest.mark.django_db
+    @pytest.mark.parametrize(
+        "user_fixture,items_methods,item_methods",
+        [
+            # a user who only views gets a read only spec of the collection
+            pytest.param(
+                "user_with_membership_global_feature_layer_view_permission",
+                {"get", "options"},
+                {"get", "options"},
+                id="view",
+            ),
+            pytest.param(
+                "user_with_membership_global_feature_layer_create_permission",
+                {"get", "options", "post"},
+                {"get", "options"},
+                id="create",
+            ),
+            pytest.param(
+                "user_with_membership_global_feature_layer_update_permission",
+                {"get", "options"},
+                {"get", "options", "put"},
+                id="update",
+            ),
+            pytest.param(
+                "user_with_membership_global_feature_layer_delete_permission",
+                {"get", "options"},
+                {"get", "options", "delete"},
+                id="delete",
+            ),
+        ],
+    )
+    def test_permitted_user_sees_granted_write_operations_on_spec(
+        self,
+        request,
+        client,
+        global_feature_layer_nonpublic,
+        user_fixture,
+        items_methods,
+        item_methods,
+    ):
+        assert FeatureLayer.objects.count() == 1
+        client.force_login(request.getfixturevalue(user_fixture))
+        response = client.get(f"{self.url}/openapi?f=json")
+        paths = json.loads(response.content)["paths"]
+        collection_path = f"/collections/{global_feature_layer_nonpublic.identifier}"
+        # the spec is built per user, so it lists only the writes this user may do,
+        # the same as the `Allow` header on OPTIONS
+        assert set(paths[f"{collection_path}/items"]) == items_methods
+        assert set(paths[f"{collection_path}/items/{{featureId}}"]) == item_methods
 
     @pytest.mark.django_db
     def test_permitted_user_can_create_item(
