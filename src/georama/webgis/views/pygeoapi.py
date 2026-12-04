@@ -53,12 +53,9 @@ class PygeoapiServerWebGIS(PygeoapiServer):
         # the GeoGirafe layer id, the editable check compares against it
         return WfsOperation.encode_layer_name(feature_layer.identifier)
 
-    def is_editable(self, feature_layer: WmsLayer, permission_checker) -> bool:
+    def has_write_perm(self, feature_layer: WmsLayer, perm: str, permission_checker) -> bool:
         # write permissions are granted on the theme, not on its layers
-        return any(
-            permission_checker.has_perm(perm, feature_layer.theme)
-            for perm in (self.perm_create, self.perm_update, self.perm_delete)
-        )
+        return permission_checker.has_perm(perm, feature_layer.theme)
 
     def get_vector(self, feature_layer: WmsLayer) -> Vector:
         return feature_layer.datasource.vector
