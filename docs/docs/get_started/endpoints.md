@@ -41,6 +41,34 @@ Reading follows the view permission of the theme, like the WMS does. Writing nee
 create, update or delete permission on the theme. A public theme can be read by
 everybody, but it never allows anybody to write (same as for features endpoints).
 
+## Writing through OGC API - Features
+
+On `features/api` and `webgis/api` the create, update and delete permissions are granted
+one by one. Each write method needs its own permission:
+
+| Method   | Path                                     | Permission |
+|----------|------------------------------------------|------------|
+| `POST`   | `collections/<collection_id>/items`      | create     |
+| `PUT`    | `collections/<collection_id>/items/<id>` | update     |
+| `DELETE` | `collections/<collection_id>/items/<id>` | delete     |
+
+A client finds out what it may do in two ways, both list only the granted write methods
+of the requesting user:
+
+- the `Allow` header of an `OPTIONS` request on the items or on a single item, e.g.
+  `HEAD, GET, PUT` for a user who may update but not delete.
+- the OpenAPI document (`openapi`), which contains the write operations of a collection
+  only where the user holds the matching permission.
+
+Only layers on a PostgreSQL datasource can be written. Layers on files (GeoPackage,
+Shapefile, File Geodatabase) are read only, whatever permissions are granted.
+
+!!! warning "Missleading Permission management"
+
+    This is a missmatch currently with the object permission gui of Georama where such layers
+    can be granted full CRUD. We keep it that way because soon also filebased formats are
+    supported.
+
 Requests to `<org>.localhost:4242` are served for the organisation `<org>`, see
 [Environment Variables](environment.md#georama).
 
