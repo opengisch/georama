@@ -39,3 +39,6 @@ commands_refactoring.md
 
 # compiled translation catalogs, built from the *.po files
 *.mo
+
+# projects cloned by e2e/run.sh
+e2e/projects/
