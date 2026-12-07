@@ -3,7 +3,7 @@ import logging
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
@@ -51,7 +51,7 @@ class OrganisationMiddleware:
                 request.user,
                 organisation,
             )
-            raise PermissionDenied() from exc
+            raise PermissionDenied(_("No Access")) from exc
 
         if not membership.is_active:
             logging.debug(
@@ -59,12 +59,7 @@ class OrganisationMiddleware:
                 request.user,
                 organisation,
             )
-            raise PermissionDenied(
-                _(
-                    "Your membership of this organisation is not active. "
-                    "An administrator needs to approve it."
-                )
-            )
+            return render(request, "403_membership_inactive.html", status=403)
 
         return self.get_response(request)
 
@@ -99,6 +94,7 @@ class OrganisationMiddleware:
             reverse("admin:login"),
             # logged in non-members must be able to leave
             reverse("account_logout"),
+            reverse("core:logout"),
             *(reverse(name) for name in settings.ORGANISATION_MEMBERSHIP_EXEMPT_VIEWS),
         ):
             return True
