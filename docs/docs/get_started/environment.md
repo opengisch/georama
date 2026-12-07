@@ -105,6 +105,8 @@ uses `GEORAMA_DB_USER`, `GEORAMA_DB_PW` and `GEORAMA_DB_NAME` to initialise the
 `georama-db` service, and refuses to start if they (or `GEORAMA_DB_OPTIONS`) are
 missing.
 
+PostgreSQL 15 or newer is required. The stack ships `postgis/postgis:17-3.5`.
+
 | Variable          | Purpose           | Stack                                              | Prod               |
 |-------------------|-------------------|----------------------------------------------------|--------------------|
 | `GEORAMA_DB_NAME` | Database name     | `postgres` (`.env.example`)                        | Your database name |

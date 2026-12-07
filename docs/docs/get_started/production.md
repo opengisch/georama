@@ -4,6 +4,7 @@ icon: lucide/server
 
 # Production Deployment
 
+- the database needs PostgreSQL 15 or newer with PostGIS
 - pooling of DB connections from georama to its own DB has to be handled externally
   (suggestion: pg_bouncer)
 
