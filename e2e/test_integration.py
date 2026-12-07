@@ -1,0 +1,13 @@
+def test_integration_creates_a_datasource_per_layer(published_project):
+    expected = published_project.project_file.datasource_count
+    assert len(published_project.datasources) == expected
+
+
+def test_every_datasource_is_published_as_map_layer(published_project):
+    published = {layer["datasource"] for layer in published_project.map_layers}
+    assert published == {d["id"] for d in published_project.datasources}
+
+
+def test_every_vector_datasource_is_published_as_feature_layer(published_project):
+    published = {layer["datasource"] for layer in published_project.feature_layers}
+    assert published == {d["id"] for d in published_project.vector_datasources}
