@@ -3,6 +3,23 @@
 from django.db import migrations, models
 
 
+def create_global_memberships(apps, schema_editor):
+    GeoramaUser = apps.get_model("core", "GeoramaUser")
+    Membership = apps.get_model("core", "Membership")
+
+    users_without_membership = GeoramaUser.objects.filter(
+        memberships__isnull=True,
+    ).exclude(username="AnonymousUser")
+
+    Membership.objects.bulk_create(
+        [
+            Membership(user=user, organisation=None, is_active=True)
+            for user in users_without_membership
+        ],
+        batch_size=1000,
+    )
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -22,5 +39,9 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name='membership',
             constraint=models.UniqueConstraint(fields=('organisation', 'user'), name='unique_membership', nulls_distinct=False),
+        ),
+        migrations.RunPython(
+            code=create_global_memberships,
+            reverse_code=migrations.RunPython.noop,
         ),
     ]
