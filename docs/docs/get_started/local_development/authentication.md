@@ -90,6 +90,13 @@ to complete the signup with another email, unless `GEORAMA_OIDC_EMAIL_AUTHENTICA
 on. Georama logs a warning in that case, and the admin's user list shows the local
 accounts concerned with the filter "provider account: not linked".
 
+Logging in through the provider also creates a Membership for the organisation of the
+requested host if the user does not have one yet (inactive/pending by default, unless
+`GEORAMA_ORGANISATION_OIDC_AUTO_APPROVE_MEMBERSHIP=true`). Only OIDC logins create
+memberships automatically. Because a missing membership would be re-created on the next
+OIDC login, memberships cannot be deleted from the admin UI and should be deactivated
+instead. See [Organisation access](../production.md#organisation-access) for details.
+
 ### GeoGirafe tokens
 
 GeoGirafe sends the token of the provider with its requests. Georama checks it for each

@@ -42,6 +42,9 @@ class MembershipInlineAdmin(TabularInline):
     extra = 0
     readonly_fields = ("id",)
 
+    def has_delete_permission(self, request, obj=None):
+        return False
+
 
 class ProviderAccountListFilter(admin.SimpleListFilter):
     """Tells local accounts apart from accounts linked to an identity provider. The
@@ -144,6 +147,22 @@ class MembershipAdmin(OrganisationalModelAdmin):
         if obj:
             return ("id", "organisation", "user")
         return ("id",)
+
+    def has_delete_permission(self, request, obj=None):
+        """Forbid deleting memberships directly, but allow cascades.
+
+        Django also calls this method when deleting a related object, such as
+        a User, to check that its memberships can be deleted along with it.
+        """
+        # URL names of this admin's pages, e.g. "<app>_membership_changelist"
+        prefix = f"{self.opts.app_label}_{self.opts.model_name}_"
+
+        # On the Membership pages: never allow deletion
+        if request.resolver_match.url_name.startswith(prefix):
+            return False
+
+        # Elsewhere (cascade): apply the usual permission rules
+        return super().has_delete_permission(request, obj)
 
 
 @admin.register(Organisation)

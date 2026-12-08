@@ -101,6 +101,14 @@ organisation. Without one, a user is treated as anonymous: they only see the pub
 and the permissions they were assigned are kept but have no effect until
 the membership is activated.
 
+How memberships are created depends on how the user signs in:
+
+- **OIDC users**: logging in through the identity provider automatically creates a
+  Membership for the organisation of the requested host if the user does not have one yet.
+  By default (`GEORAMA_ORGANISATION_OIDC_AUTO_APPROVE_MEMBERSHIP=false`), new memberships
+  are created inactive (pending approval by an administrator).
+- **Local users**: Local users have to be assigned Memberships manually in the admin.
+
 ### Identity provider
 
 #### `GEORAMA_OIDC_CLIENT_ID` and `GEORAMA_OIDC_SECRET`
@@ -132,14 +140,17 @@ the membership is activated.
 | Anybody who can sign in at the provider shouldn't get in without an approval        | `false` (default) |
 | The provider only knows the people who may use Georama (e.g. company Keycloak)      | `true`            |
 
-The first login through the provider creates the user and a membership of the
-organisation of the requested host. With `false` the membership is inactive: the user is
-refused with a message that an administrator needs to approve it, until someone
-activates the membership in the admin (Memberships, filter "active: No"). Besides the access
-to organisations without public access, an inactive membership also disables the object
-permissions of the user.
+Logging in through the provider creates the user on first login and creates a membership
+of the organisation of the requested host whenever the user does not have one yet. With
+`false` the membership is created inactive (pending): the user is refused with a message
+that an administrator needs to approve it, until someone activates the membership in the
+admin (Memberships, filter "active: No"). Besides the access to organisations without
+public access, an inactive membership also disables the object permissions of the user.
 
-See [Organisation access](#organisation-access) for what the approval covers.
+This only applies to OIDC logins; local users must be assigned memberships manually.
+
+See [Organisation access](#organisation-access) for details on memberships and what the
+approval covers.
 
 #### `GEORAMA_GEOGIRAFE_SUPERUSER_ENABLED`
 
