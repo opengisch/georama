@@ -36,7 +36,7 @@ class FieldInlineAdmin(TabularInline):
     model = VectorField
     extra = 0
     exclude = ["id"]
-    hide_title = True
+    show_title = False
 
 
 @admin.register(Vector)

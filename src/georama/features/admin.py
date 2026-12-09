@@ -21,7 +21,7 @@ class FieldInlineAdmin(TabularInline):
     exclude = ["id"]
     fields = ("datasource_field", "name", "visible")
     readonly_fields = ("datasource_field",)
-    hide_title = True
+    show_title = False
 
     def has_delete_permission(self, request, obj=None):
         return False
