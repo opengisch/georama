@@ -108,7 +108,7 @@ services:
       retries: 50
   qsl-redis:
     platform: "${PLATFORM:-linux/amd64}"
-    image: redis:8.12.0
+    image: redis:8.12.2-alpine
     healthcheck:
       test: [ "CMD", "redis-cli", "ping" ]
       interval: 1s
