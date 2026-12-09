@@ -1,6 +1,6 @@
 def test_integration_creates_a_datasource_per_layer(published_project):
-    expected = published_project.project_file.datasource_count
-    assert len(published_project.datasources) == expected
+    integrated = {d["qgis_layer_id"] for d in published_project.datasources}
+    assert integrated == published_project.project_file.layer_ids
 
 
 def test_every_datasource_is_published_as_map_layer(published_project):
