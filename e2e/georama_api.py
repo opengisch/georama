@@ -13,6 +13,8 @@ class PublishedProject:
     project: dict
     datasources: list[dict]
     vector_datasources: list[dict]
+    raster_datasources: list[dict]
+    custom_datasources: list[dict]
     theme: dict
     map_layers: list[dict]
     feature_layers: list[dict]
@@ -23,6 +25,11 @@ def list_objects(client: httpx.Client, url: str) -> list[dict]:
     response = client.get(url, params={"limit": 10000})
     response.raise_for_status()
     return response.json()["results"]
+
+
+def objects_of_project(client: httpx.Client, url: str, project: dict) -> list[dict]:
+    """Lists the objects of a georama list endpoint that belong to the project."""
+    return [o for o in list_objects(client, url) if o["project_id"] == project["id"]]
 
 
 def post_publication(client: httpx.Client, url: str, data: dict):
@@ -44,16 +51,16 @@ def publish_project(client: httpx.Client, project_file: ProjectFile) -> Publishe
         p for p in list_objects(client, "/integration/manage/projects") if p["path"] == path
     )
 
-    datasources = [
-        d
-        for d in list_objects(client, "/integration/manage/datasources")
-        if d["project_id"] == project["id"]
-    ]
-    vector_datasources = [
-        d
-        for d in list_objects(client, "/integration/manage/vector_datasources")
-        if d["project_id"] == project["id"]
-    ]
+    datasources = objects_of_project(client, "/integration/manage/datasources", project)
+    vector_datasources = objects_of_project(
+        client, "/integration/manage/vector_datasources", project
+    )
+    raster_datasources = objects_of_project(
+        client, "/integration/manage/raster_datasources", project
+    )
+    custom_datasources = objects_of_project(
+        client, "/integration/manage/custom_datasources", project
+    )
 
     post_publication(client, "/webgis/manage/themes/publish_from_project", {"pk": project["id"]})
     theme = next(
@@ -85,6 +92,8 @@ def publish_project(client: httpx.Client, project_file: ProjectFile) -> Publishe
         project=project,
         datasources=datasources,
         vector_datasources=vector_datasources,
+        raster_datasources=raster_datasources,
+        custom_datasources=custom_datasources,
         theme=theme,
         map_layers=map_layers,
         feature_layers=feature_layers,

@@ -18,10 +18,8 @@ class ProjectFile:
     path: str
 
     @property
-    def layer_ids(self) -> set[str]:
-        """The ids of the layers of the project, read from its .qgs XML. The integration
-        is supposed to create a datasource for each of them.
-        """
+    def map_layers(self) -> list[ElementTree.Element]:
+        """The layers of the project, as its .qgs XML declares them."""
         project_path = PROJECTS_FOLDER / self.path
         if project_path.suffix.lower() == ".qgz":
             with zipfile.ZipFile(project_path) as archive:
@@ -29,9 +27,49 @@ class ProjectFile:
                 xml = archive.read(qgs)
         else:
             xml = project_path.read_bytes()
-        root = ElementTree.fromstring(xml)
-        return {layer_id.text for layer_id in root.iterfind("projectlayers/maplayer/id")}
+        return ElementTree.fromstring(xml).findall("projectlayers/maplayer")
 
+    @property
+    def layer_ids(self) -> set[str]:
+        """The ids of the layers of the project. The integration is supposed to create a
+        datasource for each of them.
+        """
+        return {layer.findtext("id") for layer in self.map_layers}
+
+    @property
+    def datasource_types(self) -> dict[str, str]:
+        """The type of the datasource the integration is supposed to create for each layer,
+        by layer id.
+        """
+        return {
+            layer.findtext("id"): DATASOURCE_TYPES[layer.get("type")] for layer in self.map_layers
+        }
+
+    @property
+    def background_layer_ids(self) -> set[str]:
+        """The ids of the layers that the project declares as WMS background layers."""
+        return {
+            layer.findtext("id")
+            for layer in self.map_layers
+            if layer.find(BACKGROUND_PROPERTY) is not None
+        }
+
+
+# The type of the datasource the integration creates for a layer, by the type QGIS writes
+# in the project XML. QSL integrates vector tiles, meshes, point clouds and tiled scenes
+# as custom datasources.
+DATASOURCE_TYPES = {
+    "vector": "vector",
+    "raster": "raster",
+    "vector-tile": "custom",
+    "mesh": "custom",
+    "point-cloud": "custom",
+    "tiled-scene": "custom",
+}
+
+# the custom property QGIS writes for a layer checked as background layer in the
+# WMS settings of its project
+BACKGROUND_PROPERTY = 'customproperties/Option/Option[@name="WMSBackgroundLayer"][@value="true"]'
 
 # Projects whose path starts with one of these prefixes are not tested: QSL refuses to
 # export them ("Layer ... is not valid"). To fix later.
