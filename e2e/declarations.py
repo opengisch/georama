@@ -33,10 +33,23 @@ class ProjectFile:
         return {layer_id.text for layer_id in root.iterfind("projectlayers/maplayer/id")}
 
 
+# Projects whose path starts with one of these prefixes are not tested: QSL refuses to
+# export them ("Layer ... is not valid"). To fix later.
+EXCLUDED_PROJECTS = {
+    "Project_PostGIS/project_postgis_pg_service_file": "no pg_service.conf in the stack",
+    "Project_OAPIF_Editing/": "remote OAPIF server",
+    "QField_Project_Rapidmapping/": "remote database",
+    "zzz_Old/": "old projects on remote databases",
+    "Project_GeoParquet/": "layer invalid, maybe no Parquet driver in the GDAL of QSL",
+}
+
 # the same pattern as georama's QgisProjectCollection
+PROJECT_PATHS = sorted(
+    path.relative_to(PROJECTS_FOLDER).as_posix()
+    for path in PROJECTS_FOLDER.rglob("*.qg[sz]", case_sensitive=False)
+)
 PROJECTS = [
-    ProjectFile(path.relative_to(PROJECTS_FOLDER).as_posix())
-    for path in sorted(PROJECTS_FOLDER.rglob("*.qg[sz]", case_sensitive=False))
+    ProjectFile(path) for path in PROJECT_PATHS if not path.startswith(tuple(EXCLUDED_PROJECTS))
 ]
 if not PROJECTS:
     # without projects pytest would skip every test silently
