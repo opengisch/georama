@@ -37,6 +37,17 @@ class ProjectFile:
         return {layer.findtext("id") for layer in self.map_layers}
 
     @property
+    def spatial_layer_ids(self) -> set[str]:
+        """The ids of the layers that have a geometry. Georama publishes a map layer for each
+        of them, but not for geometryless layers.
+        """
+        return {
+            layer.findtext("id")
+            for layer in self.map_layers
+            if layer.get("geometry") != "No geometry"
+        }
+
+    @property
     def datasource_types(self) -> dict[str, str]:
         """The type of the datasource the integration is supposed to create for each layer,
         by layer id.
