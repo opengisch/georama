@@ -1,3 +1,4 @@
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -37,6 +38,7 @@ ROOT = ""
 RIVERS = Vector(
     id="rivers", name="rivers", is_checked=True, title="rivers", source=DataSource(), driver="ogr"
 )
+COLLAPSED_RIVERS = replace(RIVERS, is_expanded=False)
 ROADS = Vector(
     id="roads", name="roads", is_checked=True, title="roads", source=DataSource(), driver="ogr"
 )
@@ -325,3 +327,19 @@ class TestBackgroundThumbnail:
 
         assert posted_jobs == []
         assert theme.children[0].metadata.thumbnail is None
+
+
+class TestLayerMetadata:
+    @pytest.mark.parametrize(
+        "tree, datasets, is_legend_expanded",
+        [
+            (NO_BACKGROUND_TREE, Datasets(vector=[RIVERS]), True),
+            (NO_BACKGROUND_TREE, Datasets(vector=[COLLAPSED_RIVERS]), False),
+        ],
+    )
+    def test_legend_expansion_follows_qgis_layer(
+        self, themes_json, is_legend_expanded
+    ):
+        theme, _, _, _ = themes_json
+
+        assert theme.children[0].metadata.is_legend_expanded is is_legend_expanded

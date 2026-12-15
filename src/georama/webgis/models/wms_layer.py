@@ -81,7 +81,7 @@ class WmsLayer(WmsLayerAbstract):
         return GGWmsLayer(
             id=WfsOperation.encode_layer_name(self.identifier),
             name=WfsOperation.encode_layer_name(self.identifier),
-            metadata=GGMetadata(legend=True, is_legend_expanded=True),
+            metadata=GGMetadata(legend=True),
             type="WMS",
             layers=WfsOperation.encode_layer_name(self.identifier),
             image_type="image/png",

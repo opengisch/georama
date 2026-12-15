@@ -147,6 +147,7 @@ async def handle_dataset(
         background_layers.append(gg_wms_layer)
         return
     gg_wms_layer.metadata.is_checked = qsl_dataset.is_checked
+    gg_wms_layer.metadata.is_legend_expanded = qsl_dataset.is_expanded
     if wms_layer.extent is not None:
         extend_bbox(bbox, BBox.from_string(wms_layer.extent))
     gg_children.append(gg_wms_layer)
