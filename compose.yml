@@ -265,7 +265,7 @@ services:
         condition: service_healthy
 
   keycloak-db:
-    image: postgres:14
+    image: postgres:17
     platform: "${PLATFORM:-linux/amd64}"
     environment:
       POSTGRES_DB: keycloak
