@@ -1,9 +1,12 @@
 import pytest
+from qgis_server_light.interface.exporter import extract
 from rest_framework import status
 from rest_framework.test import APIClient
+from xsdata.formats.dataclass.serializers import DictEncoder
 
 from georama.integration.factories import ProjectFactory, VectorFactory
 from georama.maps.factories import WmsLayerFactory
+from georama.maps.models import WmsLayer
 
 
 @pytest.fixture
@@ -106,6 +109,59 @@ class TestGeneratePreviewImage:
         assert response.json() == {"error": "The preview could not be generated."}
         rivers_wms_layer.refresh_from_db()
         assert bytes(rivers_wms_layer.preview) == b"old preview"
+
+
+class TestPublishFromDatasource:
+    @pytest.mark.django_db
+    @pytest.mark.parametrize("is_identifiable", [True, False])
+    def test_queryable_matches_qsl_dataset(
+        self,
+        organisation,
+        organisation_admin_client,
+        server_name,
+        is_identifiable,
+    ):
+        project_config = extract.Config(
+            project=extract.Project(version="3.44", name="Queryable project"),
+            exporter=extract.Exporter(qgis_version="3.44"),
+            meta_data=extract.MetaData(
+                service=extract.Service(contact_organization=None, contact_mail=None)
+            ),
+            tree=extract.Tree(),
+            datasets=extract.Datasets(
+                vector=[
+                    extract.Vector(
+                        id="rivers",
+                        name="rivers",
+                        is_checked=True,
+                        title="Rivers",
+                        source=extract.DataSource(),
+                        driver="ogr",
+                        is_identifiable=is_identifiable,
+                    )
+                ]
+            ),
+        )
+        project = ProjectFactory.create(
+            organisation=organisation,
+            config=DictEncoder().encode(project_config),
+        )
+        datasource = VectorFactory.create(
+            project=project,
+            qgis_layer_id="rivers",
+            name="Rivers",
+            fields=[],
+        )
+
+        response = organisation_admin_client.post(
+            "/maps/manage/map_layers/publish_from_datasource",
+            {"pk": datasource.pk},
+            format="json",
+            SERVER_NAME=server_name,
+        )
+
+        assert response.status_code == status.HTTP_302_FOUND
+        assert WmsLayer.objects.get(datasource=datasource).queryable is is_identifiable
 
 
 class TestGeneratePreviewImageBulk:

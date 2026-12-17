@@ -1,3 +1,5 @@
+from typing import TYPE_CHECKING
+
 from django.apps import apps
 from django.conf import settings
 from django.http import HttpResponse
@@ -52,6 +54,9 @@ from georama.webgis.interfaces.geomapfish.themes_json_2_8.dataclasses import (
 )
 from georama.webgis.interfaces.geomapfish.themes_json_2_8.parsers import CustomDictDecoder
 from georama.webgis.models import Metadata, Theme, UrlShortener, WmsLayer
+
+if TYPE_CHECKING:
+    from qgis_server_light.interface.exporter.extract import DataSet
 
 
 class ManageThemeViewSet(GeoramaManagerWithPermissionsViewSet):
@@ -129,24 +134,34 @@ class ManageThemeViewSet(GeoramaManagerWithPermissionsViewSet):
     async def publish_from_project(self, request: GeoramaDrfRequest, *args, **kwargs):
         qs = Project.objects.organisation_objects(request.georama_organisation)
         project = await qs.aget(id=request.data["pk"])
+        project_config = project.config_as_dataclass
+        datasets_by_id: dict[str, DataSet] = {
+            d.id: d
+            for d in [
+                *project_config.datasets.vector,
+                *project_config.datasets.raster,
+                *project_config.datasets.custom,
+            ]
+        }
         wms_layer_index: WmsLayerIndex = {}
         theme = await self.transfer_to_theme(project)
         # geometryless datasources get a WMS layer too, it only backs their OAPIF collection:
         # the theme json and the OGC services leave them out
         async for ds in project.datasources.all():
+            qsl_dataset = datasets_by_id.get(ds.qgis_layer_id)
             wl = WmsLayer(
                 datasource=ds,
                 extent=ds.bbox,
                 extent_wgs84=ds.bbox_wgs84,
                 metadata=Metadata(title=ds.name),
                 theme=theme,
+                queryable=qsl_dataset.is_identifiable if qsl_dataset else True,
             )
             wms_layer_index[ds.qgis_layer_id] = wl
         await Metadata.objects.abulk_create(
             [wms_layer.metadata for wms_layer in wms_layer_index.values()]
         )
         await WmsLayer.objects.abulk_create(wms_layer_index.values())
-        project_config = project.config_as_dataclass
         theme.preview = project.preview
         gg_theme, background_layers, ogc_servers, _ = await theme_json_from_project_config(
             str(theme.id), theme.icon_url, project_config, wms_layer_index

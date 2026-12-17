@@ -98,7 +98,10 @@ class ManageWmsLayerViewSet(GeoramaPreviewMixin, GeoramaManagerWithPermissionsVi
             pfdi = PublishFromDatasourceInput(data=request.data)
             pfdi.is_valid()
             qs = Datasource.objects.organisation_objects(request.georama_organisation)
-            ds: Datasource = await qs.aget(id=pfdi.validated_data["pk"])
+            ds: Datasource = await qs.select_related("project").aget(id=pfdi.validated_data["pk"])
+            qsl_dataset = ds.project.config_as_dataclass.datasets.find_dataset_by_id(
+                ds.qgis_layer_id
+            )
             if not ds.is_spatial:
                 messages.error(
                     request,
@@ -115,6 +118,7 @@ class ManageWmsLayerViewSet(GeoramaPreviewMixin, GeoramaManagerWithPermissionsVi
                 extent=ds.bbox,
                 extent_wgs84=ds.bbox_wgs84,
                 preview=ds.preview,
+                queryable=qsl_dataset.is_identifiable if qsl_dataset else True,
             )
             await fl.asave()
             return redirect(reverse(self.url_name_list))
