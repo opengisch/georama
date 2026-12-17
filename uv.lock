@@ -824,7 +824,7 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.4" },
     { name = "psycopg2-binary", specifier = ">=2.9.12" },
     { name = "pygeoapi", specifier = "==0.21.0" },
-    { name = "qgis-server-light", extras = ["dispatcher"], git = "https://github.com/opengisch/qgis-server-light.git?rev=v26.6" },
+    { name = "qgis-server-light", extras = ["dispatcher"], git = "https://github.com/opengisch/qgis-server-light.git?rev=refs%2Fpull%2F144%2Fhead" },
     { name = "servestatic", extras = ["brotli"], specifier = ">=4.3.4" },
     { name = "sqlalchemy", specifier = ">=2.0.51" },
     { name = "xsdata", specifier = ">=26.2" },
@@ -1696,7 +1696,7 @@ wheels = [
 [[package]]
 name = "qgis-server-light"
 version = "0.0.0"
-source = { git = "https://github.com/opengisch/qgis-server-light.git?rev=v26.6#8a265f1735e1776f6883f1cf3c81febaa9154b4f" }
+source = { git = "https://github.com/opengisch/qgis-server-light.git?rev=refs%2Fpull%2F144%2Fhead#7f879e8a4241e34d4c20f55dd74408101056f2e1" }
 
 [package.optional-dependencies]
 dispatcher = [
