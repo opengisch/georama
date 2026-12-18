@@ -1,9 +1,8 @@
 """Keeps one GitHub issue per scanned image in step with its latest Trivy report.
 
-A target with HIGH or CRITICAL findings gets its issue opened or its body replaced by the report,
-a clean target gets its issue closed. Issues of targets no longer scanned (the release left the
-supported ones, the pin moved to another image) are closed too. A target without a report (no
-SBOM asset, failed scan) keeps its issue as it is, nothing is known about it.
+A target with HIGH or CRITICAL findings that have a fix gets its issue opened, any other
+target gets its issue closed. Issues of targets no longer scanned (a newer release came out,
+the pin moved to another image) are closed too.
 """
 
 import argparse
@@ -23,9 +22,14 @@ def title(target: dict) -> str:
     return f"Vulnerabilities in {target['name']}"
 
 
-def findings(report: Path) -> int:
+def fixable_findings(report: Path) -> int:
     results = json.loads(report.read_text()).get("Results") or []
-    return sum(len(result.get("Vulnerabilities") or []) for result in results)
+    return sum(
+        1
+        for result in results
+        for vulnerability in result.get("Vulnerabilities") or []
+        if vulnerability.get("FixedVersion")
+    )
 
 
 def main() -> int:
@@ -46,7 +50,7 @@ def main() -> int:
         "B60205",
         "--force",
         "--description",
-        "HIGH or CRITICAL findings of the scheduled image scan",
+        "Fixable HIGH or CRITICAL findings of the scheduled image scan",
     )
     open_issues = {
         issue["title"]: str(issue["number"])
@@ -73,7 +77,7 @@ def main() -> int:
             print(f"{target['name']}: no report, issue left as it is")
             continue
         body = str(arguments.reports / f"{target['slug']}.md")
-        if findings(report):
+        if fixable_findings(report):
             if number:
                 gh("issue", "edit", number, "--body-file", body)
                 print(f"{target['name']}: issue #{number} updated")
@@ -95,9 +99,9 @@ def main() -> int:
                 "close",
                 number,
                 "--comment",
-                "The latest scan has no HIGH or CRITICAL findings anymore.",
+                "The latest scan has no fixable HIGH or CRITICAL findings anymore.",
             )
-            print(f"{target['name']}: issue #{number} closed, clean")
+            print(f"{target['name']}: issue #{number} closed, nothing to fix")
 
     for issue_title, number in open_issues.items():
         gh(
@@ -105,7 +109,7 @@ def main() -> int:
             "close",
             number,
             "--comment",
-            "No supported release runs this image anymore, it is no longer scanned.",
+            "The latest release no longer runs this target, it is no longer scanned.",
         )
         print(f"{issue_title}: issue #{number} closed, no longer scanned")
     return 0
