@@ -1,9 +1,10 @@
 name: Scan Released SBOMs
 
-# CVEs show up after a release was published, the SBOM attached to each
+# CVEs show up after a release was published, the SBOM attached to the latest
 # github release lets us check the published images without rebuilding them,
-# the database, QSL, redis, keycloak and geogirafe images a release runs with are
-# the ones pinned in its compose.yml. Every target with findings gets an issue
+# the database, QSL, redis, keycloak and geogirafe images it runs with are the ones
+# pinned in its compose.yml. Older releases are not patched, they are not scanned.
+# Every target with fixable findings gets an issue
 on:
   schedule:
     - cron: "0 5 * * *"
@@ -21,31 +22,20 @@ jobs:
     outputs:
       targets: ${{ steps.targets.outputs.targets }}
     steps:
-      - name: List the supported releases
-        id: tags
-        env:
-          GH_TOKEN: ${{ github.token }}
-        # the three latest final releases are the ones clients run
-        run: >-
-          echo "tags=$(gh release list --repo "${GITHUB_REPOSITORY}"
-          --exclude-pre-releases --exclude-drafts --limit 3
-          --json tagName --jq '[.[].tagName]')" >> "${GITHUB_OUTPUT}"
-
-      - name: List the targets
+      - name: List the targets of the latest release
         id: targets
         env:
           GH_TOKEN: ${{ github.token }}
-          TAGS: ${{ steps.tags.outputs.tags }}
         run: |
-          images=$(for tag in $(jq -r '.[]' <<< "${TAGS}"); do
-            gh api "repos/${GITHUB_REPOSITORY}/contents/compose.yml?ref=${tag}" \
-              -H "Accept: application/vnd.github.raw" \
-              | yq '.services | (.["georama-db"], .["qsl-redis"], .["qsl-worker"],
-                .["qsl-process-worker"], .["qsl-exporter"], .["keycloak"], .["keycloak-db"],
-                .["geogirafe"]) | .image'
-          done | grep -vx null | sort -u | jq -Rnc '[inputs]')
-          echo "targets=$(jq -nc --argjson tags "${TAGS}" --argjson images "${images}" '
-            [$tags[] | {name: "georama \(.)", type: "sbom", ref: "georama-\(.).spdx.json", tag: .}]
+          tag=$(gh release view --repo "${GITHUB_REPOSITORY}" --json tagName --jq .tagName)
+          images=$(gh api "repos/${GITHUB_REPOSITORY}/contents/compose.yml?ref=${tag}" \
+            -H "Accept: application/vnd.github.raw" \
+            | yq '.services | (.["georama-db"], .["qsl-redis"], .["qsl-worker"],
+              .["qsl-process-worker"], .["qsl-exporter"], .["keycloak"], .["keycloak-db"],
+              .["geogirafe"]) | .image' \
+            | grep -vx null | sort -u | jq -Rnc '[inputs]')
+          echo "targets=$(jq -nc --arg tag "${tag}" --argjson images "${images}" '
+            [{name: "georama \($tag)", type: "sbom", ref: "georama-\($tag).spdx.json", tag: $tag}]
             + [$images[] | {name: ., type: "image", ref: .}]
             | map(. + {slug: (.name | gsub("[^A-Za-z0-9._-]"; "-"))})')" >> "${GITHUB_OUTPUT}"
 

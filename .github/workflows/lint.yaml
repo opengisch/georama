@@ -1,6 +1,14 @@
 name: Linting/Formatting
 on: push
 jobs:
+  ruff-version:
+    name: Test pre-commit and pyproject.toml pin the same ruff
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Compare the ruff pins
+        run: python3 .github/scripts/ruff_pin.py
   lint-project:
     runs-on: ubuntu-latest
     steps:
