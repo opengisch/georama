@@ -26,7 +26,7 @@ class WmsLayerManager(PublicOrProtectedManager):
 
     def accessible_layers_queryable(
         self,
-        organisation: Organisation,
+        organisation: Organisation | None,
         user,
         perms: list[str],
         layer_names: list[str] | None = None,

@@ -3,8 +3,10 @@ from django.contrib.admin.utils import NestedObjects
 from django.db import router as djdb_router
 from django.db.models import QuerySet
 from django.utils.translation import gettext_lazy as _
-from guardian.shortcuts import get_objects_for_user
 from rest_framework.exceptions import PermissionDenied
+
+from georama.core.common.permissions import get_objects_for_user
+from georama.core.models.organisation import Organisation
 
 
 class BulkAction:
@@ -55,7 +57,9 @@ class BulkAction:
         }
         return [permission % kwargs for permission in self.permissions]
 
-    async def permitted(self, user, queryset: QuerySet) -> QuerySet:
+    async def permitted(
+        self, user, organisation: Organisation | None, queryset: QuerySet
+    ) -> QuerySet:
         """Filters the queryset to the objects the user may run this action on.
 
         A user holding the model permissions gets all objects, otherwise the object
@@ -64,26 +68,32 @@ class BulkAction:
 
         Args:
             user: The requesting user.
+            organisation: The organisation of the request, the object permissions only
+                count for its active members.
             queryset: The objects to be filtered.
 
         Returns:
             The objects the user is permitted to run this action on.
         """
         return await sync_to_async(get_objects_for_user)(
-            user, self.required_permissions(queryset), klass=queryset
+            user, self.required_permissions(queryset), queryset, organisation
         )
 
-    async def is_available(self, user, queryset: QuerySet) -> bool:
+    async def is_available(
+        self, user, organisation: Organisation | None, queryset: QuerySet
+    ) -> bool:
         """Tells if the action is worth offering in the list at all.
 
         Args:
             user: The requesting user.
+            organisation: The organisation of the request, the object permissions only
+                count for its active members.
             queryset: The objects of the list.
 
         Returns:
             True if the user may run the action on at least one object.
         """
-        return await (await self.permitted(user, queryset)).aexists()
+        return await (await self.permitted(user, organisation, queryset)).aexists()
 
     async def resolve(self, view, ids: list[str]) -> QuerySet:
         """Turns the selected ids into the objects the action runs on.
@@ -101,7 +111,7 @@ class BulkAction:
         queryset = await view.afilter_queryset(view.get_queryset())
         return queryset.filter(pk__in=ids)
 
-    async def check_permissions(self, user, queryset: QuerySet):
+    async def check_permissions(self, user, organisation: Organisation | None, queryset: QuerySet):
         """Makes sure the user may run the action on every selected object.
 
         We refuse the whole selection rather than silently skipping objects, else a user
@@ -109,12 +119,14 @@ class BulkAction:
 
         Args:
             user: The requesting user.
+            organisation: The organisation of the request, the object permissions only
+                count for its active members.
             queryset: The selected objects.
 
         Raises:
             PermissionDenied: If at least one selected object is not permitted.
         """
-        permitted = await self.permitted(user, queryset)
+        permitted = await self.permitted(user, organisation, queryset)
         if await permitted.acount() != await queryset.acount():
             raise PermissionDenied()
 

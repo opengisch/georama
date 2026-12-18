@@ -109,6 +109,7 @@ extend-select = [
     "UP", # pyupgrade replacement
     "B", # bugbear
     "SIM", # simplify
+    "TID251", # Banned APIs, see https://docs.astral.sh/ruff/rules/banned-api/
 ]
 ignore = [
     # No need to force f-strings everywhere, something `"".format()` is more readable
@@ -124,6 +125,9 @@ ignore = [
     "D205",
 ]
 fixable = ["ALL"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"guardian.shortcuts.get_objects_for_user".msg = "Use georama.core.common.permissions.get_objects_for_user, it only counts the permissions of the active members of the organisation."
 
 [tool.ruff.lint.per-file-ignores]
 # django-configurations exposes settings as uppercase properties

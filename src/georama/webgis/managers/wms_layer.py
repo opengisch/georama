@@ -1,6 +1,6 @@
 from django.db import models
-from guardian.shortcuts import get_objects_for_user
 
+from georama.core.common.permissions import get_objects_for_user
 from georama.core.common.querysets import OrganisationalQuerySet
 from georama.core.models import Organisation
 from georama.maps.managers.wms_layer import WmsLayerManager as MapsWmsLayerManager
@@ -28,7 +28,7 @@ class WmsLayerManager(MapsWmsLayerManager):
 
     def get_public_or_permitted(
         self,
-        organisation: Organisation,
+        organisation: Organisation | None,
         user,
         perms: list[str],
     ) -> OrganisationalQuerySet:
@@ -39,7 +39,7 @@ class WmsLayerManager(MapsWmsLayerManager):
 
     def get_permitted(
         self,
-        organisation: Organisation,
+        organisation: Organisation | None,
         user,
         perms: list[str],
     ) -> OrganisationalQuerySet:
@@ -49,6 +49,6 @@ class WmsLayerManager(MapsWmsLayerManager):
         from georama.webgis.models.theme import Theme
 
         themes_qs = get_objects_for_user(
-            user, perms, Theme.objects.organisation_objects(organisation)
+            user, perms, Theme.objects.organisation_objects(organisation), organisation
         )
         return self.organisation_objects(organisation).filter(theme__in=themes_qs)

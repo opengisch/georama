@@ -4,6 +4,7 @@ icon: lucide/server
 
 # Production Deployment
 
+- the database needs PostgreSQL 15 or newer with PostGIS
 - pooling of DB connections from georama to its own DB has to be handled externally
   (suggestion: pg_bouncer)
 
@@ -83,6 +84,31 @@ interest in network and information security).
 The secure flag is about the connection between the browser and the first server it
 talks to. The hop from a proxy to Georama may be plain HTTP.
 
+### Organisation access
+
+An organisation without public access (`GEORAMA_ORGANISATION_GLOBAL_PUBLIC_ACCESS=false`
+for the global one, the setting of the organisation otherwise) is only open to superusers
+and to users with an active membership of it. A user with an inactive membership is
+refused with a message that an administrator needs to approve it. Memberships are managed
+in the admin (Memberships, filter "active").
+
+In an organisation with public access everybody gets in, whatever the state of their
+membership.
+
+The state of a membership also decides whether the permissions on objects (themes, layers,
+...) count. They only apply to superusers and to users with an active membership of the
+organisation. Without one, a user is treated as anonymous: they only see the public objects,
+and the permissions they were assigned are kept but have no effect until
+the membership is activated.
+
+How memberships are created depends on how the user signs in:
+
+- **OIDC users**: logging in through the identity provider automatically creates a
+  Membership for the organisation of the requested host if the user does not have one yet.
+  By default (`GEORAMA_ORGANISATION_OIDC_AUTO_APPROVE_MEMBERSHIP=false`), new memberships
+  are created inactive (pending approval by an administrator).
+- **Local users**: Local users have to be assigned Memberships manually in the admin.
+
 ### Identity provider
 
 #### `GEORAMA_OIDC_CLIENT_ID` and `GEORAMA_OIDC_SECRET`
@@ -106,6 +132,25 @@ talks to. The hop from a proxy to Georama may be plain HTTP.
 |------------------------------------------------------------------------------------|--------------------|
 | Usernames at the provider can be chosen freely                                     | `suffix` (default) |
 | The provider's usernames are the same people as the local ones and can't be chosen | `connect`          |
+
+#### `GEORAMA_ORGANISATION_OIDC_AUTO_APPROVE_MEMBERSHIP`
+
+| Situation                                                                           | Setting           |
+|-------------------------------------------------------------------------------------|-------------------|
+| Anybody who can sign in at the provider shouldn't get in without an approval        | `false` (default) |
+| The provider only knows the people who may use Georama (e.g. company Keycloak)      | `true`            |
+
+Logging in through the provider creates the user on first login and creates a membership
+of the organisation of the requested host whenever the user does not have one yet. With
+`false` the membership is created inactive (pending): the user is refused with a message
+that an administrator needs to approve it, until someone activates the membership in the
+admin (Memberships, filter "active: No"). Besides the access to organisations without
+public access, an inactive membership also disables the object permissions of the user.
+
+This only applies to OIDC logins; local users must be assigned memberships manually.
+
+See [Organisation access](#organisation-access) for details on memberships and what the
+approval covers.
 
 #### `GEORAMA_GEOGIRAFE_SUPERUSER_ENABLED`
 
@@ -149,6 +194,9 @@ These defaults changed and need a look when an existing installation is upgraded
 - Superusers can't use GeoGirafe with their token
   (`GEORAMA_GEOGIRAFE_SUPERUSER_ENABLED`).
 - GeoGirafe tokens no longer open a session in Georama.
+- `GEORAMA_ORGANISATION_GLOBAL_PUBLIC_ACCESS_BYPASS_TARGETS` was renamed to
+  `GEORAMA_ORGANISATION_MEMBERSHIP_EXEMPT_VIEWS`. Installations which set it need to rename the
+  variable. The listed views are reachable without an organisation membership on all organisations.
 
 ## Health probing
 

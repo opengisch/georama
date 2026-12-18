@@ -437,7 +437,14 @@ class PygeoapiServer(View):
             f"{request.scheme}://{request.get_host()}{reverse(self.landing_url_name)}"
         )
         feature_layers = self.accessible_feature_layers(request, collection_id)
+
+        # FIXME: the ObjectPermissionChecker does not take the organisation Membership into account.
+        # It is only used to populate the "editable" flag in the provider metadata; the actual
+        # editing requests are validated independently by "get_collection_or_404_or_403".
+        # For a public FeatureLayer on which the User holds permissions but has no active
+        # Membership, the feature may therefore wrongly be reported as "editable".
         permission_checker = ObjectPermissionChecker(request.user)
+
         if feature_layers:
             permission_checker.prefetch_perms(feature_layers)
         for feature_layer in feature_layers:

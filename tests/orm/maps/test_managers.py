@@ -11,7 +11,7 @@ class TestWmsLayerManager:
     ):
         assert (
             WmsLayer.objects.accessible_layers_queryable(
-                None, AnonymousUser, ["view_published_wms_layer"]
+                None, AnonymousUser(), ["view_published_wms_layer"]
             ).count()
             == 1
         )
@@ -22,7 +22,7 @@ class TestWmsLayerManager:
     ):
         assert (
             WmsLayer.objects.accessible_layers_queryable(
-                None, AnonymousUser, ["view_published_wms_layer"]
+                None, AnonymousUser(), ["view_published_wms_layer"]
             ).count()
             == 0
         )
@@ -34,7 +34,7 @@ class TestWmsLayerManager:
         # a geometryless layer has nothing to query on the map
         assert (
             WmsLayer.objects.accessible_layers_queryable(
-                None, AnonymousUser, ["view_published_wms_layer"]
+                None, AnonymousUser(), ["view_published_wms_layer"]
             ).count()
             == 0
         )

@@ -1,8 +1,12 @@
 import pytest
+from guardian.shortcuts import assign_perm
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from georama.core.factories import GroupFactory, UserFactory
+from georama.core.factories import GroupFactory, MembershipFactory, UserFactory
+from georama.integration.factories import ProjectFactory
+from georama.webgis.factories import MetadataFactory, ThemeFactory
+from georama.webgis.models.theme import ThemeUserObjectPermission
 
 
 @pytest.fixture
@@ -84,3 +88,95 @@ class TestPermissionsJsonRepresentation:
         assert "nora" in offered_users
         # the member of another organisation is not
         assert "otto" not in offered_users
+
+
+@pytest.fixture
+def organisation_theme(organisation_non_public_access):
+    project = ProjectFactory.create(organisation=organisation_non_public_access)
+    theme = ThemeFactory.create(
+        project=project, public=False, metadata=MetadataFactory.create(title="Organisation Theme")
+    )
+    yield theme
+    theme.delete()
+    project.delete()
+
+
+def organisation_users(admin_client, theme, organisation):
+    """Names of the users offered on the permission page of the theme."""
+    response = admin_client.get(
+        permissions_path(theme),
+        {"f": "json", "entity": "users"},
+        SERVER_NAME=f"{organisation.domain}.localhost",
+    )
+    assert response.status_code == status.HTTP_200_OK
+    return [row["entity_name"] for row in response.json()["results"]]
+
+
+class TestUsersOfAnOrganisationTheme:
+    @pytest.mark.django_db
+    def test_permissions_offers_members_of_the_organisation_only(
+        self, admin_client, organisation_theme, organisation_non_public_access, user
+    ):
+        MembershipFactory.create(user=user, organisation=organisation_non_public_access)
+        other_user = UserFactory.create(username="otto", is_staff=False, is_superuser=False)
+        MembershipFactory.create(user=other_user, organisation=None)
+
+        offered = organisation_users(
+            admin_client, organisation_theme, organisation_non_public_access
+        )
+
+        assert user.username in offered
+        assert other_user.username not in offered
+
+    @pytest.mark.django_db
+    @pytest.mark.xfail(
+        strict=True,
+        reason="Pending members are offered like active ones, without being marked as pending",
+    )
+    def test_does_not_offer_pending_members(
+        self, admin_client, organisation_theme, organisation_non_public_access, user
+    ):
+        MembershipFactory.create(
+            user=user, organisation=organisation_non_public_access, is_active=False
+        )
+
+        offered = organisation_users(
+            admin_client, organisation_theme, organisation_non_public_access
+        )
+
+        assert user.username not in offered
+
+
+class TestLeftoverPermissionsOfFormerMembers:
+    @pytest.fixture
+    def former_member(self, user, organisation_theme, organisation_non_public_access):
+        membership = MembershipFactory.create(
+            user=user, organisation=organisation_non_public_access
+        )
+        assign_perm("view_published_theme", user, organisation_theme)
+        membership.delete()
+        return user
+
+    @pytest.mark.django_db
+    def test_leftover_permission_does_not_open_a_non_public_organisation(
+        self, former_member, user_password, organisation_non_public_access
+    ):
+        client = APIClient()
+        client.login(username=former_member.username, password=user_password)
+        response = client.get(
+            "/webgis/themes",
+            {"f": "json"},
+            SERVER_NAME=f"{organisation_non_public_access.domain}.localhost",
+        )
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+
+    @pytest.mark.django_db
+    @pytest.mark.xfail(
+        strict=True,
+        reason="Permissions outlive the membership and can't be seen or cleaned up from the "
+        "permission pages, which show only users with a Membership",
+    )
+    def test_deleting_a_membership_removes_the_permissions_in_that_organisation(
+        self, former_member
+    ):
+        assert not ThemeUserObjectPermission.objects.filter(user=former_member).exists()

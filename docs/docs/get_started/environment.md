@@ -105,6 +105,8 @@ uses `GEORAMA_DB_USER`, `GEORAMA_DB_PW` and `GEORAMA_DB_NAME` to initialise the
 `georama-db` service, and refuses to start if they (or `GEORAMA_DB_OPTIONS`) are
 missing.
 
+PostgreSQL 15 or newer is required. The stack ships `postgis/postgis:17-3.5`.
+
 | Variable          | Purpose           | Stack                                              | Prod               |
 |-------------------|-------------------|----------------------------------------------------|--------------------|
 | `GEORAMA_DB_NAME` | Database name     | `postgres` (`.env.example`)                        | Your database name |
@@ -189,7 +191,8 @@ same files.
 | `GEORAMA_SITE_TITLE`                                       | `Georama`                              | Title displayed in the templates.                                                                                           |
 | `GEORAMA_ORGANISATION_GLOBAL_PUBLIC_ACCESS`                | `true`                                 | Whether the global organisation (the bare `GEORAMA_ORGANISATION_DOMAIN`) is accessible without being logged in.             |
 | `GEORAMA_ORGANISATION_NOT_AUTHENTICATED_TARGET`            | `core:login`                           | Name of the view anonymous users are redirected to when they access a non public organisation.                              |
-| `GEORAMA_ORGANISATION_GLOBAL_PUBLIC_ACCESS_BYPASS_TARGETS` | _empty_                                | Space separated view names skipped by the organisation middleware. **Use with caution**, it may expose data.                |
+| `GEORAMA_ORGANISATION_OIDC_AUTO_APPROVE_MEMBERSHIP`        | `false`                                | Activate memberships created on OIDC login right away. Otherwise an administrator has to approve before a user can access a non-public organisation or use their object permissions. |
+| `GEORAMA_ORGANISATION_MEMBERSHIP_EXEMPT_VIEWS`             | _empty_                                | Space separated view names reachable without organisation membership. **Use with caution**, it may expose data.             |
 | `GEORAMA_DATA_INTEGRATION_GLOBAL_ORGANISATION_FOLDER`      | `global`                               | Name of the global organisation folder inside `GEORAMA_DATA_INTEGRATION_ROOT`.                                              |
 | `GEORAMA_JOB_TIMEOUT`                                      | `1000`                                 | Timeout of the rendering jobs sent to QSL through Redis, **_in seconds_**.                                                  |
 | `GEORAMA_WEBGIS_OGC_SERVER_NAME`                           | `georama.webgis`                       | Name of the Georama OGC server in the `themes.json` served to GeoGirafe.                                                    |
