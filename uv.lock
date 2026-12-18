@@ -1,5 +1,5 @@
 version = 1
-revision = 6
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.14'",
@@ -807,7 +807,7 @@ test = [
 requires-dist = [
     { name = "adrf", specifier = ">=0.1.13" },
     { name = "crispy-bootstrap5", specifier = ">=2026.3" },
-    { name = "django", extras = ["argon2"], specifier = ">=6.0.6" },
+    { name = "django", extras = ["argon2"], specifier = ">=6.0.11" },
     { name = "django-allauth", extras = ["socialaccount"], specifier = ">=65.18.0" },
     { name = "django-configurations", specifier = ">=2.5.1" },
     { name = "django-cors-headers", specifier = ">=4.9.0" },
