@@ -1,6 +1,6 @@
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    # keep in sync with the ruff version in uv.lock
+    # keep in sync with the ruff pin of pyproject.toml, .github/scripts/ruff_pin.py checks it
     rev: v0.15.20
     hooks:
       - id: ruff-check

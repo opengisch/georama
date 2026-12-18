@@ -68,7 +68,7 @@ dev = [
     "ty>=0.0.56",
 ]
 lint-format = [
-    "ruff>=0.15.15",
+    "ruff==0.15.20",
 ]
 test = [
     "pytest>=9.0.3",
