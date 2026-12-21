@@ -1,9 +1,11 @@
 import json
 import logging
 import os.path
+from collections import defaultdict
 from functools import partial
 from http import HTTPStatus
 from typing import TYPE_CHECKING
+from uuid import UUID
 
 import pygeoapi.api as core_api
 import pygeoapi.api.itemtypes as itemtypes_api
@@ -109,6 +111,12 @@ class PygeoapiServer(View):
     # we want to make this configurable soon (orga level?)
     WORLD_BBOX = [-180.0, -90.0, 180.0, 90.0]
     CRS84_URI = "http://www.opengis.net/def/crs/OGC/1.3/CRS84"
+
+    _cache_layers_per_project: dict[UUID, list]
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self._cache_layers_per_project = {}
 
     @classmethod
     def urls(cls):
@@ -462,24 +470,47 @@ class PygeoapiServer(View):
                 )
         return server_config, openapi_config
 
-    def accessible_feature_layers(
-        self, request: HttpRequest, collection_id: str | None = None
-    ) -> list[FeatureLayer]:
-        feature_layers = self.refine_accessible_layers(
+    def _accessible_layers_queryset(self, request: HttpRequest) -> QuerySet:
+        return self.refine_accessible_layers(
             self.model.objects.accessible_objects(
-                self.request.georama_organisation,
+                request.georama_organisation,
                 request.user,
                 [self.perm_view],
                 include_public=True,
             )
         )
-        if collection_id is not None:
-            try:
-                feature_layers = feature_layers.filter(id=self.collection_identifier(collection_id))
-            except ValidationError:
-                # not a valid identifier, pygeoapi answers with 404
-                return []
-        return list(feature_layers)
+
+    def _get_accessible_layers_cached(
+        self, request: HttpRequest, project=None
+    ) -> list[FeatureLayer]:
+        if project is not None:
+            if project.id not in self._cache_layers_per_project:
+                self._cache_layers_per_project[project.id] = list(
+                    self._accessible_layers_queryset(request).filter(datasource__project=project)
+                )
+            return self._cache_layers_per_project[project.id]
+
+        layers = list(self._accessible_layers_queryset(request))
+        by_project: dict[UUID, list] = defaultdict(list)
+        for layer in layers:
+            by_project[layer.datasource.project_id].append(layer)
+        self._cache_layers_per_project.update(by_project)
+        return layers
+
+    def accessible_feature_layers(
+        self, request: HttpRequest, collection_id: str | None = None
+    ) -> list[FeatureLayer]:
+        if collection_id is None:
+            return self._get_accessible_layers_cached(request)
+        try:
+            return list(
+                self._accessible_layers_queryset(request).filter(
+                    id=self.collection_identifier(collection_id)
+                )
+            )
+        except ValidationError:
+            # not a valid identifier, pygeoapi answers with 404
+            return []
 
     def refine_accessible_layers(self, feature_layers: QuerySet) -> QuerySet:
         """Narrows the accessible layers down to the ones the mount serves as collections.
@@ -836,13 +867,9 @@ class PygeoapiServer(View):
                 )
         return targets
 
-    def get_reference_target_layers(self, project) -> QuerySet[FeatureLayer]:
+    def get_reference_target_layers(self, project) -> list[FeatureLayer]:
         """The layers of the project which are served on this mount."""
-        return (
-            self.model.objects.filter(datasource__project=project)
-            .select_related("datasource")
-            .prefetch_related("datasource__fields")
-        )
+        return self._get_accessible_layers_cached(self.request, project=project)
 
     def get_visible_fields(self, feature_layer: FeatureLayer) -> list[Field]:
         return [p for p in feature_layer.fields.all() if p.visible]

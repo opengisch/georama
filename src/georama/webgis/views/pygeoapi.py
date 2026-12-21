@@ -38,14 +38,6 @@ class PygeoapiServerWebGIS(PygeoapiServer):
             "datasource__vector__fields"
         )
 
-    def get_reference_target_layers(self, project) -> QuerySet[WmsLayer]:
-        # the collection is the WMS layer itself, served from its vector datasource
-        return (
-            self.model.objects.filter(datasource__project=project, datasource__vector__isnull=False)
-            .select_related("datasource__vector")
-            .prefetch_related("datasource__vector__fields")
-        )
-
     def collection_identifier(self, collection_id: str) -> str:
         return WfsOperation.decode_layer_name(collection_id)
 
