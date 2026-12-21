@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from django.db.models import QuerySet
+from django.db.models import Prefetch, QuerySet
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
 
@@ -33,9 +33,20 @@ class PygeoapiServerWebGIS(PygeoapiServer):
     perm_delete = "webgis.delete_objects_theme_vector_layer"
 
     def refine_accessible_layers(self, feature_layers: QuerySet) -> QuerySet:
-        # only WMS layers on a vector datasource can be served as collection
-        return feature_layers.filter(datasource__vector__isnull=False).prefetch_related(
-            "datasource__vector__fields"
+        # only WMS layers on a vector datasource can be served as collection;
+        # keep datasource__project prefetched so layers share Project instances
+        # (preserving cached_property on config_as_dataclass)
+        return (
+            feature_layers.filter(datasource__vector__isnull=False)
+            .prefetch_related(None)
+            .select_related("metadata", "theme", "datasource", "datasource__vector")
+            .prefetch_related(
+                "datasource__project",
+                Prefetch(
+                    "datasource__vector__fields",
+                    queryset=VectorField.objects.prefetch_related(None),
+                ),
+            )
         )
 
     def collection_identifier(self, collection_id: str) -> str:
