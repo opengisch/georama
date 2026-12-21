@@ -453,8 +453,9 @@ class PygeoapiServer(View):
         # Membership, the feature may therefore wrongly be reported as "editable".
         permission_checker = ObjectPermissionChecker(request.user)
 
-        if feature_layers:
-            permission_checker.prefetch_perms(feature_layers)
+        permission_objects = self.permission_objects(feature_layers)
+        if permission_objects:
+            permission_checker.prefetch_perms(permission_objects)
         for feature_layer in feature_layers:
             server_config["resources"][self.collection_key(feature_layer)] = self.create_resource(
                 feature_layer, permission_checker
@@ -759,6 +760,12 @@ class PygeoapiServer(View):
             for perm in (self.perm_create, self.perm_update, self.perm_delete)
             if self.has_write_perm(feature_layer, perm, permission_checker)
         }
+
+    def permission_objects(self, feature_layers: list) -> list:
+        """The objects permissions are prefetched for. Mounts which grant writing on
+        something else override it, e.g. the webgis one prefetches on themes.
+        """
+        return feature_layers
 
     def has_write_perm(
         self, feature_layer, perm: str, permission_checker: ObjectPermissionChecker

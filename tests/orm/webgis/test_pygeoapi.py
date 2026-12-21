@@ -71,6 +71,35 @@ class TestWritePermissions:
             None, AnonymousUser(), ["webgis.create_objects_theme_vector_layer"]
         ).exists()
 
+    @pytest.mark.django_db
+    def test_prefetch_perms_avoids_per_theme_queries(
+        self,
+        django_assert_num_queries,
+        user_with_membership_global,
+        global_webgis_wms_layer_public_theme,
+        global_webgis_wms_layer_non_public_theme,
+    ):
+        assign_perm(
+            "webgis.create_objects_theme_vector_layer",
+            user_with_membership_global,
+            global_webgis_wms_layer_non_public_theme.theme,
+        )
+
+        # re-fetch via manager so datasource.vector and theme are prefetched
+        # (raw factory instances would trigger a lazy datasource.vector query)
+        writable_layer = WmsLayer.objects.get(id=global_webgis_wms_layer_non_public_theme.id)
+        readonly_layer = WmsLayer.objects.get(id=global_webgis_wms_layer_public_theme.id)
+
+        server = PygeoapiServerWebGIS()
+        permission_checker = ObjectPermissionChecker(user_with_membership_global)
+        permission_checker.prefetch_perms(
+            server.permission_objects([writable_layer, readonly_layer])
+        )
+
+        with django_assert_num_queries(0):
+            assert server.is_editable(writable_layer, permission_checker)
+            assert not server.is_editable(readonly_layer, permission_checker)
+
 
 class TestGeometrylessCollections:
     """A geometryless datasource of a theme gets a WMS layer as well. It is not part of
