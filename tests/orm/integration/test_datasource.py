@@ -1,4 +1,5 @@
 import pytest
+from asgiref.sync import async_to_sync
 from qgis_server_light.interface.exporter.extract import Field as QslField
 
 from georama.integration.factories import FieldFactory, VectorFactory
@@ -13,11 +14,29 @@ class TestVectorPrimaryKey:
     def test_primary_key_field_name(self, project_global_organisation):
         vector = VectorFactory.create(project=project_global_organisation, fields=[])
         owner_id = FieldFactory.create(datasource=vector, name="owner_id")
-        owner_id.set_definition_from_qsl(QslField(name="owner_id", type="int4"))
+        async_to_sync(owner_id.set_values_from_qsl)(
+            QslField(
+                name="owner_id",
+                type="int4",
+                type_wfs="int",
+                type_oapif="integer",
+                alias="",
+                comment="",
+            )
+        )
         owner_id.save()
         parcel_id = FieldFactory.create(datasource=vector, name="parcel_id")
-        parcel_id.set_definition_from_qsl(
-            QslField(name="parcel_id", type="int4", is_primary_key=True, is_generated=True)
+        async_to_sync(parcel_id.set_values_from_qsl)(
+            QslField(
+                name="parcel_id",
+                type="int4",
+                type_wfs="int",
+                type_oapif="integer",
+                alias="",
+                comment="",
+                is_primary_key=True,
+                is_generated=True,
+            )
         )
         parcel_id.save()
         assert vector.primary_key_field_name == "parcel_id"

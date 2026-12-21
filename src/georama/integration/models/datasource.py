@@ -291,7 +291,7 @@ class Vector(Datasource):
     @property
     def primary_key_field_name(self) -> str | None:
         for vector_field in self.fields.all():
-            if vector_field.definition and vector_field.field_definition_qsl.is_primary_key:
+            if vector_field.is_primary_key:
                 return vector_field.name
         return None
 
