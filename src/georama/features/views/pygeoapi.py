@@ -238,6 +238,7 @@ class PygeoapiServer(View):
             partial(get_collection_schema_with_geometry_format, geometry_type_wkb=geom_type),
             request,
             collection_id,
+            collection_id=collection_id,
         )
 
     def collection_queryables(
