@@ -10,9 +10,10 @@ from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from qgis_server_light.interface.dispatcher.common import JobState, Status
 from qgis_server_light.interface.job.process.output import ProcessResult, Reference
-from xsdata.formats.dataclass.parsers import DictDecoder, JsonParser
+from xsdata.formats.dataclass.parsers import JsonParser
 from xsdata.formats.dataclass.serializers import DictEncoder
 
+from georama.core.common.xsdata import get_dict_decoder
 from georama.processes.interface.ogc_api.processes.part1.v_100.main import StatusCode
 from georama.processes.managers.job import JobManager
 from georama.processes.processes_config import Config
@@ -132,7 +133,7 @@ class Job(models.Model):
     def process_result(self) -> ProcessResult | None:
         if self.job_result is None:
             return None
-        return DictDecoder().decode(self.job_result, ProcessResult)
+        return get_dict_decoder().decode(self.job_result, ProcessResult)
 
     @property
     def results_url(self) -> str:

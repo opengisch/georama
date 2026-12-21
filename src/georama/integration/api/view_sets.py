@@ -22,7 +22,7 @@ from qgis_server_light.interface.exporter.extract import Vector as QslVector
 from rest_framework import filters, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from xsdata.formats.dataclass.parsers import DictDecoder, JsonParser
+from xsdata.formats.dataclass.parsers import JsonParser
 from xsdata.formats.dataclass.serializers import DictEncoder
 
 from georama.core.common.api import (
@@ -33,6 +33,7 @@ from georama.core.common.api import (
 )
 from georama.core.common.menu import ActionType, Breadcrumb, BreadcrumbAction
 from georama.core.common.request import GeoramaDrfRequest
+from georama.core.common.xsdata import get_dict_decoder
 from georama.core.qsl_utils import render_image
 from georama.integration.api.serializers import (
     CustomDatasourceSerializer,
@@ -310,7 +311,7 @@ class ManageProjectViewSet(GeoramaPreviewMixin, GeoramaManagerViewSet):
             msg = _("Communication with Exporter API was not successful STATUSCODE:")
             return HttpResponseServerError(f"{msg} {response.status_code}")
 
-        result = DictDecoder().decode(response.json(), ExportResult)
+        result = get_dict_decoder().decode(response.json(), ExportResult)
         if not result.successful:
             return await self._export_failure_response(request, project_path, result)
 

@@ -14,11 +14,10 @@ from qgis_server_light.interface.exporter.extract import Field as QSlField
 from qgis_server_light.interface.exporter.extract import Raster as QslRaster
 from qgis_server_light.interface.exporter.extract import Vector as QslVector
 from qgis_server_light.interface.job.common.input import QslJobLayer
-from xsdata.formats.dataclass.parsers import DictDecoder
-from xsdata.formats.dataclass.parsers.config import ParserConfig
 from xsdata.formats.dataclass.serializers import DictEncoder
 
 from georama.core.common.managers import OrganisationalManager
+from georama.core.common.xsdata import get_dict_decoder
 from georama.integration.managers.datasource import DatasourceManager, VectorManager
 from georama.integration.models.project import Project
 
@@ -117,21 +116,20 @@ class Datasource(models.Model):
         return self.name
 
     @property
-    def get_parser_config(self):
-        return ParserConfig(fail_on_unknown_attributes=False, fail_on_unknown_properties=False)
-
-    @property
     def source_to_qsl(self) -> DataSource:
         # TODO: Implement an ENV Django app to manipulate datasources in a hookable way
-        datasource = DictDecoder(config=self.get_parser_config).decode(self.source, DataSource)
-        return datasource
+        return get_dict_decoder(
+            fail_on_unknown_attributes=False, fail_on_unknown_properties=False
+        ).decode(self.source, DataSource)
 
     @property
     def crs_to_qsl(self) -> Crs | None:
         if not self.crs:
             # geometryless datasources have no CRS
             return None
-        return DictDecoder(config=self.get_parser_config).decode(self.crs, Crs)
+        return get_dict_decoder(
+            fail_on_unknown_attributes=False, fail_on_unknown_properties=False
+        ).decode(self.crs, Crs)
 
     @property
     def bbox_to_list(self) -> list | None:
@@ -167,7 +165,9 @@ class Datasource(models.Model):
 
     @property
     def styles_to_qsl(self) -> list[Style]:
-        return DictDecoder(config=self.get_parser_config).decode(self.styles, list[Style])
+        return get_dict_decoder(
+            fail_on_unknown_attributes=False, fail_on_unknown_properties=False
+        ).decode(self.styles, list[Style])
 
     def to_qsl_job_layer(
         self,
@@ -385,8 +385,9 @@ class VectorField(models.Model):
 
     @property
     def field_definition_qsl(self) -> QSlField:
-        config = ParserConfig(fail_on_unknown_attributes=False, fail_on_unknown_properties=False)
-        return DictDecoder(config).decode(self.definition, QSlField)
+        return get_dict_decoder(
+            fail_on_unknown_attributes=False, fail_on_unknown_properties=False
+        ).decode(self.definition, QSlField)
 
     def set_definition_from_qsl(self, field: QSlField):
         self.definition = DictEncoder().encode(field)

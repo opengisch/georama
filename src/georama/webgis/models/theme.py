@@ -10,11 +10,10 @@ from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from guardian.managers import GroupObjectPermissionManager, UserObjectPermissionManager
 from guardian.models import GroupObjectPermissionBase, UserObjectPermissionBase
-from xsdata.formats.dataclass.parsers import DictDecoder
-from xsdata.formats.dataclass.parsers.config import ParserConfig
 from xsdata.formats.dataclass.serializers import DictEncoder
 
 from georama.core.common.managers import OrganisationalManager
+from georama.core.common.xsdata import get_dict_decoder
 from georama.integration.models import Project
 from georama.maps.apps import central_app_label
 from georama.webgis.interfaces.geomapfish.themes_json_2_8.dataclasses import Theme as GGTheme
@@ -126,8 +125,7 @@ class Theme(models.Model):
         return self.metadata.title
 
     def as_dataclass(self) -> GGTheme:
-        config = ParserConfig(fail_on_unknown_properties=False)
-        return DictDecoder(config).decode(self.theme_json, GGTheme)
+        return get_dict_decoder(fail_on_unknown_properties=False).decode(self.theme_json, GGTheme)
 
     def set_from_dataclass(self, theme: GGTheme):
         self.theme_json = DictEncoder().encode(theme)

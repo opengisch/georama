@@ -28,6 +28,7 @@ from georama.core.common.bulk_actions import (
 )
 from georama.core.common.menu import ActionType, Breadcrumb, BreadcrumbAction
 from georama.core.common.request import GeoramaDrfRequest
+from georama.core.common.xsdata import get_dict_decoder
 from georama.integration.models import Project
 from georama.maps.services.wfs_2_0_0 import WfsOperation
 from georama.webgis.adapters.qsl import (
@@ -234,7 +235,9 @@ class ThemeViewSet(GeoramaObjPermViewSetReadOnly):
             # this is necessary, since the automatically generated demo data has no valid json
             if theme.theme_json != {}:
                 # NOTE: We use a special extended encoder here, not the default XSData variant!
-                gg_theme = CustomDictDecoder().decode(theme.theme_json, GGTheme)
+                gg_theme = get_dict_decoder(decoder_cls=CustomDictDecoder).decode(
+                    theme.theme_json, GGTheme
+                )
                 gg_theme.icon = request.build_absolute_uri(theme.icon_url)
                 themes_json.themes.append(gg_theme)
                 themes_json.background_layers.extend(theme.background_layers)

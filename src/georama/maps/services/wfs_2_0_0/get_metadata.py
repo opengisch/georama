@@ -2,10 +2,10 @@ import logging
 from decimal import Decimal
 
 from qgis_server_light.interface.common import BBox
-from xsdata.formats.dataclass.parsers import DictDecoder
 from xsdata.formats.dataclass.serializers import JsonSerializer, XmlSerializer
 from xsdata.formats.dataclass.serializers.config import SerializerConfig
 
+from georama.core.common.xsdata import get_dict_decoder
 from georama.maps.interfaces.iso.tc211.gmd.dataclasses import (
     CharacterStringPropertyType,
     CiCitation,
@@ -193,8 +193,7 @@ class WfsGetMetadata(OgcOperation):
         BBox.from_string(found_layer.datasource.bbox_wgs84)
         # TODO: Make that catched from configuration as we do for WMS already!
         config = Config().wfs_get_metadata_config(self.url)
-        decoder = DictDecoder()
-        metadata = decoder.decode(config, MdMetadata)
+        metadata = get_dict_decoder().decode(config, MdMetadata)
         metadata.file_identifier = self.create_file_identification_info(found_layer.identifier)
         metadata.identification_info = [
             self.create_layer_identification_info(found_layer, language)

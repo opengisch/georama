@@ -8,10 +8,10 @@ from django.views.decorators.csrf import csrf_exempt
 from qgis_server_light.interface.dispatcher.common import Status
 from qgis_server_light.interface.job.common.output import JobResult
 from xsdata.exceptions import ParserError
-from xsdata.formats.dataclass.parsers import DictDecoder, XmlParser
-from xsdata.formats.dataclass.parsers.config import ParserConfig
+from xsdata.formats.dataclass.parsers import XmlParser
 
 from georama.core.common.request import GeoramaHttpRequest
+from georama.core.common.xsdata import get_dict_decoder
 from georama.maps.adapter.qsl import resolve_other_crs
 from georama.maps.apps import MapsConfig, qsl_redis_queue
 from georama.maps.exception.job import JobExecutionError, UnexpectedBehaviourError
@@ -285,10 +285,9 @@ class OgcServer(View):
                 # This is especially usefull for input from foreign
                 # systems which might send whatever query
                 # params we don't have knowledge of
-                parser_config = ParserConfig(
+                service_params = get_dict_decoder(
                     fail_on_unknown_properties=False, fail_on_unknown_attributes=False
-                )
-                service_params = DictDecoder(parser_config).decode(params, GetMapRequestParams)
+                ).decode(params, GetMapRequestParams)
                 operation = WmsGetMap(
                     self.appname,
                     f"{request.build_absolute_uri('')}?",
@@ -308,12 +307,9 @@ class OgcServer(View):
                     return HttpResponse(e, status=403, content_type="text/plain")
 
             elif params["REQUEST"] in ["GETLEGENDGRAPHIC", "GETLEGEND"]:
-                parser_config = ParserConfig(
+                service_params = get_dict_decoder(
                     fail_on_unknown_properties=False, fail_on_unknown_attributes=False
-                )
-                service_params = DictDecoder(parser_config).decode(
-                    params, GetLegendGraphicRequestParams
-                )
+                ).decode(params, GetLegendGraphicRequestParams)
                 operation = WmsGetLegendGraphic(
                     self.appname,
                     f"{request.build_absolute_uri('')}?",

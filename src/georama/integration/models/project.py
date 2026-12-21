@@ -9,12 +9,12 @@ from django.conf import settings
 from django.db import models
 from django.db.models import QuerySet
 from django.templatetags.static import static
+from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 from qgis_server_light.interface.common import BBox
 from qgis_server_light.interface.exporter.extract import Config
-from xsdata.formats.dataclass.parsers import DictDecoder
-from xsdata.formats.dataclass.parsers.config import ParserConfig
 
+from georama.core.common.xsdata import get_dict_decoder
 from georama.core.models.organisation import Organisation
 from georama.integration.lib.qgis_project_file_structure import QgisProject
 from georama.integration.managers.project import ProjectManager
@@ -82,10 +82,9 @@ class Project(models.Model):
     def __str__(self):
         return f"{self.name}"
 
-    @property
+    @cached_property
     def config_as_dataclass(self):
-        decoder_config = ParserConfig(fail_on_unknown_properties=False)
-        return DictDecoder(decoder_config).decode(self.config, Config)
+        return get_dict_decoder(fail_on_unknown_properties=False).decode(self.config, Config)
 
     @property
     def datasources_sorted_by_name(self) -> QuerySet:
