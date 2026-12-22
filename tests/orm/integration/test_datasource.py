@@ -45,7 +45,9 @@ class TestVectorPrimaryKey:
     def test_no_primary_key_without_definitions(self, project_global_organisation):
         # fields of exports before the definition existed tell nothing about the key
         vector = VectorFactory.create(project=project_global_organisation, fields=[])
-        FieldFactory.create(datasource=vector, name="parcel_id", definition={})
+        FieldFactory.create(
+            datasource=vector, name="parcel_id", is_primary_key=False, definition={}
+        )
         assert vector.primary_key_field_name is None
 
 
