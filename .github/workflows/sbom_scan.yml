@@ -2,7 +2,7 @@ name: Scan Released SBOMs
 
 # CVEs show up after a release was published, the SBOM attached to the latest
 # github release lets us check the published images without rebuilding them,
-# the database, QSL, redis, keycloak and geogirafe images it runs with are the ones
+# the database, Flytower, redis, keycloak and geogirafe images it runs with are the ones
 # pinned in its compose.yml. Older releases are not patched, they are not scanned.
 # Every target with fixable findings gets an issue
 on:
@@ -30,8 +30,8 @@ jobs:
           tag=$(gh release view --repo "${GITHUB_REPOSITORY}" --json tagName --jq .tagName)
           images=$(gh api "repos/${GITHUB_REPOSITORY}/contents/compose.yml?ref=${tag}" \
             -H "Accept: application/vnd.github.raw" \
-            | yq '.services | (.["georama-db"], .["qsl-redis"], .["qsl-worker"],
-              .["qsl-process-worker"], .["qsl-exporter"], .["keycloak"], .["keycloak-db"],
+            | yq '.services | (.["georama-db"], .["flytower-redis"], .["flytower-worker"],
+              .["flytower-process-worker"], .["flytower-exporter"], .["keycloak"], .["keycloak-db"],
               .["geogirafe"]) | .image' \
             | grep -vx null | sort -u | jq -Rnc '[inputs]')
           echo "targets=$(jq -nc --arg tag "${tag}" --argjson images "${images}" '

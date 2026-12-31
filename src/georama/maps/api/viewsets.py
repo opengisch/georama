@@ -24,7 +24,7 @@ from georama.core.common.bulk_actions import (
 from georama.core.common.menu import ActionType, BreadcrumbAction
 from georama.core.common.request import GeoramaDrfRequest
 from georama.integration.models import Datasource
-from georama.maps.adapter.qsl import generate_preview_image
+from georama.maps.adapter.flytower import generate_preview_image
 from georama.maps.api.serializers import (
     PreviewGeneratorBulkResult,
     PreviewGeneratorInput,
@@ -99,7 +99,7 @@ class ManageWmsLayerViewSet(GeoramaPreviewMixin, GeoramaManagerWithPermissionsVi
             pfdi.is_valid()
             qs = Datasource.objects.organisation_objects(request.georama_organisation)
             ds: Datasource = await qs.select_related("project").aget(id=pfdi.validated_data["pk"])
-            qsl_dataset = ds.project.config_as_dataclass.datasets.find_dataset_by_id(
+            flytower_dataset = ds.project.config_as_dataclass.datasets.find_dataset_by_id(
                 ds.qgis_layer_id
             )
             if not ds.is_spatial:
@@ -118,7 +118,7 @@ class ManageWmsLayerViewSet(GeoramaPreviewMixin, GeoramaManagerWithPermissionsVi
                 extent=ds.bbox,
                 extent_wgs84=ds.bbox_wgs84,
                 preview=ds.preview,
-                queryable=qsl_dataset.is_identifiable if qsl_dataset else True,
+                queryable=flytower_dataset.is_identifiable if flytower_dataset else True,
             )
             await fl.asave()
             return redirect(reverse(self.url_name_list))

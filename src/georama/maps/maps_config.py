@@ -1,7 +1,7 @@
 from xml.etree.ElementTree import QName
 
 from django.conf import settings
-from qgis_server_light.interface.common import Crs
+from flytower.interface.common import Crs
 
 import georama.maps.interfaces.ogc.wms_1_3_0.capabilities as wms130_capabilities
 from georama.maps.interfaces.ogc import wfs_2_0_0
@@ -10,7 +10,7 @@ from georama.maps.interfaces.ogc import wfs_2_0_0
 class Config:
     @property
     def redis_url(self):
-        return settings.QSL_REDIS_URL
+        return settings.FLYTOWER_REDIS_URL
 
     @property
     def default_dpi(self) -> int:
@@ -25,8 +25,8 @@ class Config:
         """Timeout in milliseconds."""
         return settings.JOB_TIMEOUT
 
-    # The crs are resolved by QSL and cached per process (settings don't change at
-    # runtime), see `georama.maps.adapter.qsl.resolve_other_crs`. Keyed by app name.
+    # The crs are resolved by Flytower and cached per process (settings don't change at
+    # runtime), see `georama.maps.adapter.flytower.resolve_other_crs`. Keyed by app name.
     resolved_other_crs: dict[str, list[Crs]] = {}
 
     def other_crs_identifiers(self, appname: str) -> list[str]:
@@ -43,7 +43,7 @@ class Config:
 
     def other_crs(self, appname: str) -> list[Crs]:
         """The crs which are offered in addition to the crs of a layer as they were resolved
-        by QSL.
+        by Flytower.
 
         Args:
             appname: The simple name of the app, e.g. `maps` or `webgis`.
@@ -55,13 +55,13 @@ class Config:
             RuntimeError: In case the crs were not resolved before.
         """
         if appname not in self.resolved_other_crs:
-            raise RuntimeError(f"The other crs of the app {appname} were not resolved by QSL")
+            raise RuntimeError(f"The other crs of the app {appname} were not resolved by Flytower")
         return self.resolved_other_crs[appname]
 
     def wms_1_3_0_service_config(self, url: str) -> wms130_capabilities.Service:
         service_config = wms130_capabilities.Service(
             name=wms130_capabilities.ServiceName.WMS,
-            title=wms130_capabilities.Title(value="QGIS Server light WMS"),
+            title=wms130_capabilities.Title(value="Flytower WMS"),
             abstract=wms130_capabilities.Abstract(value="This is the new approach."),
             keyword_list=wms130_capabilities.KeywordList(
                 keyword=[
@@ -135,8 +135,8 @@ class Config:
                 opaque=0,
                 no_subsets=0,
                 cascaded=0,
-                name=wms130_capabilities.Name(value="qgis_server_light"),
-                title=wms130_capabilities.Title(value="QGIS Server light"),
+                name=wms130_capabilities.Name(value="flytower"),
+                title=wms130_capabilities.Title(value="Flytower"),
                 abstract=wms130_capabilities.Abstract(
                     value="The lightning fast and scalable access to your raster data."
                 ),
@@ -590,7 +590,7 @@ class Config:
             service_identification=wfs_2_0_0.ServiceIdentification(
                 title=[
                     wfs_2_0_0.Title1(
-                        value="QGIS Server light WFS",
+                        value="Flytower WFS",
                     )
                 ],
                 abstract=[wfs_2_0_0.Abstract1(value="This is the new approach.")],

@@ -6,7 +6,7 @@ from georama.processes.models.job import Job
 
 @admin.register(Job)
 class JobAdmin(OrganisationalModelAdmin):
-    readonly_fields = ["job_parameters", "qsl_job_parameters", "job_result"]
+    readonly_fields = ["job_parameters", "flytower_job_parameters", "job_result"]
 
     def has_change_permission(self, request, obj=None):
         # an executed job is a record of what happened, the admin only looks at it

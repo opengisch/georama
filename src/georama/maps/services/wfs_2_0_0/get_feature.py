@@ -32,11 +32,11 @@ from typing import Any
 
 import numpy as np
 from django.db.models import Model
-from qgis_server_light.interface.common import Crs
-from qgis_server_light.interface.job.common.input import OgcFilterFES20
-from qgis_server_light.interface.job.common.output import JobResult
-from qgis_server_light.interface.job.feature.input import FeatureQuery, QslJobParameterFeature
-from qgis_server_light.interface.job.feature.output import QueryCollection
+from flytower.interface.common import Crs
+from flytower.interface.job.common.input import OgcFilterFES20
+from flytower.interface.job.common.output import JobResult
+from flytower.interface.job.feature.input import FeatureQuery, JobParameterFeature
+from flytower.interface.job.feature.output import QueryCollection
 from xsdata.formats.converter import Converter, converter
 from xsdata.formats.dataclass.parsers import JsonParser, XmlParser
 from xsdata.formats.dataclass.serializers import JsonSerializer, XmlSerializer
@@ -100,8 +100,8 @@ class WfsGetFeature(WfsOperation):
         perms: list[str],
     ):
         super().__init__(appname, url, user, model, organisation, perms)
-        # srs per feature collection in the order QSL returns them (one collection per
-        # layer of each query), collected while building the job, since the QSL job
+        # srs per feature collection in the order Flytower returns them (one collection per
+        # layer of each query), collected while building the job, since the Flytower job
         # layers don't carry the crs and the response is rendered without db access
         self.feature_collection_srs: list[str] = []
         # same order as feature_collection_srs, whether x/y of the WKB have to be swapped
@@ -364,7 +364,7 @@ class WfsGetFeature(WfsOperation):
 
     def resolve_srs_name(self, srs_name: str, supported_crs: list[Crs]) -> Crs:
         """Matches the srsName of a query against the crs advertised for the layer. This is a
-        pure comparison of the identifiers, the transformation itself is done by QSL.
+        pure comparison of the identifiers, the transformation itself is done by Flytower.
 
         Args:
             srs_name: The srsName as it was passed with the query, e.g. ``EPSG:2056``,
@@ -392,28 +392,28 @@ class WfsGetFeature(WfsOperation):
             )
         )
 
-    def getfeature_to_qslgetfeaturejob(
+    def getfeature_to_flytower_feature_job(
         self, get_feature_parameter: GetFeature
-    ) -> QslJobParameterFeature:
+    ) -> JobParameterFeature:
         """This method transforms a
         georama.maps.interfaces.ogc.wfs_2_0_0.net.opengis.wfs.pkg_2.get_feature.GetFeature
         constructed from the original request towards Georama into a
-        qgis_server_light.interface.job.QslGetFeatureJob. This is done to minimize the
+        flytower.interface.job.feature.input.JobParameterFeature. This is done to minimize the
         interface and keep control about what we send over to the worker.
 
         Args:
             get_feature_parameter: The query parameters coming in from Django request.
 
         Returns:
-            A constructed instance of QslGetFeatureJob which can be sent to QGIS-Server-Light.
+            A constructed instance of JobParameterFeature which can be sent to Flytower.
         """
-        qsl_feature_queries = []
+        flytower_feature_queries = []
         for query in get_feature_parameter.stored_query_or_query:
             if len(query.type_names) > 1:
                 # several typenames in one query are a join in WFS 2.0, which
                 # we do not implement (ImplementsStandardJoins is FALSE). Several layers
                 # have to be requested as several queries, e.g. TYPENAMES=(a)(b)
-                # this a limitation qe have by how QSL handles layers (as an independent
+                # this a limitation qe have by how Flytower handles layers (as an independent
                 # list of objects and without magic interdependency)
                 raise AttributeError(
                     self.render_exception(
@@ -427,8 +427,8 @@ class WfsGetFeature(WfsOperation):
             accessible_datasets = []
             query_crs = None
             for layer in self.obtain_accessible_layers(self.sanitized_typenames(query.type_names)):
-                accessible_datasets.append(layer.to_qsl_job_layer())
-                layer_crs = layer.datasource.crs_to_qsl
+                accessible_datasets.append(layer.to_flytower_job_layer())
+                layer_crs = layer.datasource.crs_to_flytower
                 self.assign_default_bbox_crs(query.filter, layer_crs)
                 if query.srs_name:
                     # only one layer per query (joins are rejected above)
@@ -448,7 +448,7 @@ class WfsGetFeature(WfsOperation):
                 )
             else:
                 filter = None
-            qsl_feature_queries.append(
+            flytower_feature_queries.append(
                 FeatureQuery(
                     layers=accessible_datasets,
                     aliases=query.aliases,
@@ -456,10 +456,10 @@ class WfsGetFeature(WfsOperation):
                     crs=query_crs,
                 )
             )
-        return QslJobParameterFeature(
+        return JobParameterFeature(
             start_index=get_feature_parameter.start_index,
             count=get_feature_parameter.count,
-            queries=qsl_feature_queries,
+            queries=flytower_feature_queries,
         )
 
     @staticmethod
@@ -481,7 +481,7 @@ class WfsGetFeature(WfsOperation):
 
     @staticmethod
     def swap_axis(crs: Crs) -> bool:
-        """Decides whether the coordinates, which QSL always delivers as x/y (east/north), have
+        """Decides whether the coordinates, which Flytower always delivers as x/y (east/north), have
         to be written in swapped order. This is the case for crs with inverted axis order
         (e.g. lat/lon for EPSG:4326) when they are labeled with their URN or URI (see
         ``srs_name_of``).
@@ -520,7 +520,7 @@ class WfsGetFeature(WfsOperation):
 
         Args:
             wkb: The WKB representation of the geometry to parse. We directly use that to
-                have a common and described interface to transport things between QSL and
+                have a common and described interface to transport things between Flytower and
                 Georama. Parsing WKB on Georama side also enables us to do postprocessing
                 (permission stuff etc.).
             srs_definition: The definition string of the SRS of the WKB geometry. This is
@@ -858,16 +858,16 @@ class WfsGetFeature(WfsOperation):
         return feature_dataclass
 
     def get_feature(self, result: JobResult):
-        qsl_query_collection = JsonParser().from_bytes(result.data, QueryCollection)
+        flytower_query_collection = JsonParser().from_bytes(result.data, QueryCollection)
         wfs_feature_collection = FeatureCollection(
-            number_returned=0, number_matched=qsl_query_collection.numbers_matched
+            number_returned=0, number_matched=flytower_query_collection.numbers_matched
         )
 
         class GeoramaMeta:
             namespace = self.own_namespace_domain
 
         for feature_collection_index, feature_collection in enumerate(
-            qsl_query_collection.feature_collections
+            flytower_query_collection.feature_collections
         ):
             wfs_feature_collection.number_returned += len(feature_collection.features)
             feature_type_name = self.encode_layer_name(feature_collection.name)

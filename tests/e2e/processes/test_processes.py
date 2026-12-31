@@ -1,8 +1,8 @@
 from dataclasses import replace
 
 import pytest
+from flytower.interface.job.process.description import ProcessDescriptions
 from guardian.shortcuts import assign_perm
-from qgis_server_light.interface.job.process.description import ProcessDescriptions
 
 from georama.processes.models import Process
 
@@ -126,7 +126,7 @@ class TestProcessDetail:
             [str(rivers_process_input.id), str(lakes_process_input_non_public.id)]
         )
 
-    def test_marker_of_qsl_is_not_shown(
+    def test_marker_of_flytower_is_not_shown(
         self, client, state_queue, buffer_process, buffer_process_description
     ):
         state_queue.process_descriptions = ProcessDescriptions(
@@ -135,10 +135,10 @@ class TestProcessDetail:
 
         response = client.get(f"/processes/processes/{buffer_process.algorithm_id}?f=json")
 
-        # the layer marker and format are QSL's knowledge, a client only chooses among
+        # the layer marker and format are Flytower's knowledge, a client only chooses among
         # process inputs
-        assert "x-qsl-layer" not in response.text
-        assert "qsl-layer" not in response.text
+        assert "x-flytower-layer" not in response.text
+        assert "flytower-layer" not in response.text
 
     def test_inputs_and_outputs_are_maps_by_id(
         self, client, state_queue, buffer_process, buffer_process_description

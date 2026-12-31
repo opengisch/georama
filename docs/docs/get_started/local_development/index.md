@@ -5,7 +5,7 @@ icon: lucide/laptop
 # Local Development
 
 The development stack is defined in `compose.yml` and runs Georama with live reload,
-alongside its database, QGIS-Server-Light and GeoGirafe.
+alongside its database, Flytower and GeoGirafe.
 
 ## Prerequisites
 
@@ -63,14 +63,14 @@ UID=1000  # output of `id -u`
 GID=1000  # output of `id -g`
 ```
 
-Optionally, adjust the other variables (database credentials, `QSL_SOURCE_BRANCH`, …)
+Optionally, adjust the other variables (database credentials, `FLYTOWER_SOURCE_BRANCH`, …)
 in the `.env` file to match your environment.
 See [Environment Variables](../environment.md) for the full list.
 
 !!! note "QGIS projects"
 
-    The QGIS projects served by QGIS-Server-Light are read from
-    `./tests/resources/projects`, which is mounted into the `qsl` and `qsl-exporter`
+    The QGIS projects served by Flytower are read from
+    `./tests/resources/projects`, which is mounted into the `flytower` and `flytower-exporter`
     services as `/io/data`. Put your own projects there (or adapt the volumes in
     `compose.yml`).
 
@@ -92,19 +92,19 @@ docker compose up --watch --remove-orphans
 
 The stack contains the following services:
 
-| Service                | Description                                                | Local address                                      |
-|------------------------|------------------------------------------------------------|----------------------------------------------------|
-| `georama`              | Django application (uvicorn)                               | <http://localhost:4242>                            |
-| `georama-db`           | PostgreSQL / PostGIS database                              | `localhost:5433`                                   |
-| `georama-housekeeping` | Periodic management commands, deletes expired process jobs | –                                                  |
-| `qsl-worker`           | QGIS-Server-Light rendering worker                         | –                                                  |
-| `qsl-process-worker`   | QGIS-Server-Light process worker, runs the processes       | –                                                  |
-| `qsl-exporter`         | QGIS-Server-Light project exporter                         | <http://localhost:5000>                            |
-| `qsl-redis`            | Redis queue used by QSL                                    | –                                                  |
-| `geogirafe`            | GeoGirafe web viewer                                       | <https://localhost:9309> (<http://localhost:9308>) |
-| `keycloak`             | Keycloak OIDC provider                                     | <https://localhost:7443>                           |
-| `keycloak-db`          | PostgreSQL database of Keycloak                            | –                                                  |
-| `certs`                | Oneshot, prepares the certificates                         | –                                                  |
+| Service                   | Description                                                | Local address                                      |
+|---------------------------|------------------------------------------------------------|----------------------------------------------------|
+| `georama`                 | Django application (uvicorn)                               | <http://localhost:4242>                            |
+| `georama-db`              | PostgreSQL / PostGIS database                              | `localhost:5433`                                   |
+| `georama-housekeeping`    | Periodic management commands, deletes expired process jobs | –                                                  |
+| `flytower-worker`         | Flytower rendering worker                                  | –                                                  |
+| `flytower-process-worker` | Flytower process worker, runs the processes                | –                                                  |
+| `flytower-exporter`       | Flytower project exporter                                  | <http://localhost:5000>                            |
+| `flytower-redis`          | Redis queue used by Flytower                               | –                                                  |
+| `geogirafe`               | GeoGirafe web viewer                                       | <https://localhost:9309> (<http://localhost:9308>) |
+| `keycloak`                | Keycloak OIDC provider                                     | <https://localhost:7443>                           |
+| `keycloak-db`             | PostgreSQL database of Keycloak                            | –                                                  |
+| `certs`                   | Oneshot, prepares the certificates                         | –                                                  |
 
 See [Authentication](authentication.md) to log in with Keycloak.
 
@@ -236,17 +236,17 @@ docker compose run --rm --entrypoint bash georama -c "uv run pytest"
 ## Published Images
 
 The CI publishes Georama images to `ghcr.io/opengisch/georama`. Each one has to run
-with the QGIS-Server-Light images (`opengisch/qgis-server-light`) of the same QSL state,
+with the Flytower images (`opengisch/flytower`) of the same Flytower state,
 because the interface on the queue is the contract between both.
 
-| Tag                   | Built from                    | QGIS-Server-Light images         |
+| Tag                   | Built from                    | Flytower images                  |
 |-----------------------|-------------------------------|----------------------------------|
 | `<version>`, `latest` | release tag (`v26.1`)         | the ones pinned in `compose.yml` |
 | `edge`                | every push to `main`          | `edge-worker`, `edge-exporter`   |
 | `pr-<number>`         | pull request (not from forks) | the ones pinned in `compose.yml` |
 
-Pre-releases does not move `latest`. The `edge` image does not use the QSL release
+Pre-releases does not move `latest`. The `edge` image does not use the Flytower release
 pinned
-in `pyproject.toml`, the workflow switches it to the `main` branch of QSL before the
-build. So `edge` may break whenever QSL `main` changes the interface before Georama
+in `pyproject.toml`, the workflow switches it to the `main` branch of Flytower before the
+build. So `edge` may break whenever Flytower `main` changes the interface before Georama
 followed->thats the edge in it ...

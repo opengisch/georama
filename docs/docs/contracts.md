@@ -4,7 +4,7 @@ icon: lucide/handshake
 
 # Contracts With the Neighbours
 
-Georama lives between two neighbours. On one side QGIS-Server-Light (QSL) renders the
+Georama lives between two neighbours. On one side Flytower renders the
 maps and
 exports the projects, on the other side GeoGirafe shows them to the users in the
 browser.
@@ -16,49 +16,49 @@ which ones exist, where they are pinned and who looks after them.
 
 ```mermaid
 flowchart LR
-    qsl["QGIS-Server-Light<br/>worker / exporter"]
+    flytower["Flytower<br/>worker / exporter"]
     georama["Georama"]
     gg["GeoGirafe<br/>viewer"]
-    georama <-->|" jobs on the Redis queue<br/>(QSL interface dataclasses) "| qsl
+    georama <-->|" jobs on the Redis queue<br/>(Flytower interface dataclasses) "| flytower
     georama -->|" themes.json, translations,<br/>short URLs, WMS / WFS / OGC API "| gg
     georama -.->|" config.json, mounted<br/>into the viewer image "| gg
 ```
 
-| Contract                   | Pinned in                                   | Checked by CI |
-|----------------------------|---------------------------------------------|---------------|
-| QSL interface on the queue | `pyproject.toml`, `uv.lock`, `compose.yml`  | yes           |
-| GeoGirafe `themes.json`    | the format Georama writes, the viewer image | no            |
-| GeoGirafe `config.json`    | `geogirafe/config.json`, the viewer image   | no            |
+| Contract                        | Pinned in                                   | Checked by CI |
+|---------------------------------|---------------------------------------------|---------------|
+| Flytower interface on the queue | `pyproject.toml`, `uv.lock`, `compose.yml`  | yes           |
+| GeoGirafe `themes.json`         | the format Georama writes, the viewer image | no            |
+| GeoGirafe `config.json`         | `geogirafe/config.json`, the viewer image   | no            |
 
-## QGIS-Server-Light: The Queue
+## Flytower: The Queue
 
 Georama does not render a single map itself. It puts jobs on a Redis queue and waits
 until a
-QSL worker or exporter picks them up and writes the answer back. Both sides never call
+Flytower worker or exporter picks them up and writes the answer back. Both sides never call
 each
-other, they only agree on the shape of the jobs: the dataclasses of the QSL interface.
+other, they only agree on the shape of the jobs: the dataclasses of the Flytower interface.
 That
-interface is the contract on the queue, and Georama is rather strict about which QSL it
+interface is the contract on the queue, and Georama is rather strict about which Flytower it
 signs
 that contract with.
 
-### Three Spots, One QSL
+### Three Spots, One Flytower
 
-The QSL a Georama version runs with is written down in three places:
+The Flytower a Georama version runs with is written down in three places:
 
-| Spot                                | What it pins                                                                                | Example of a release pin          |
-|-------------------------------------|---------------------------------------------------------------------------------------------|-----------------------------------|
-| `pyproject.toml`                    | the QSL package Georama dispatches jobs with                                                | `qgis-server-light.git@v26.1`     |
-| `compose.yml`, the worker services  | the image that renders the jobs and runs the processes (`qsl-worker`, `qsl-process-worker`) | `qgis-server-light:26.1-worker`   |
-| `compose.yml`, the exporter service | the image that exports the projects                                                         | `qgis-server-light:26.1-exporter` |
+| Spot                                | What it pins                                                                                          | Example of a release pin          |
+|-------------------------------------|-------------------------------------------------------------------------------------------------------|-----------------------------------|
+| `pyproject.toml`                    | the Flytower package Georama dispatches jobs with                                                     | `flytower.git@v1`                 |
+| `compose.yml`, the worker services  | the image that renders the jobs and runs the processes (`flytower-worker`, `flytower-process-worker`) | `flytower:1-worker`               |
+| `compose.yml`, the exporter service | the image that exports the projects                                                                   | `flytower:1-exporter`             |
 
-`uv.lock` follows `pyproject.toml` and resolves the package pin to one exact QSL commit.
+`uv.lock` follows `pyproject.toml` and resolves the package pin to one exact Flytower commit.
 The
 Docker image installs with `uv sync --frozen`, so whatever is in the lock is what ends
 up in
 Georama.
 
-All three spots have to name the same QSL state. If the package speaks one version of
+All three spots have to name the same Flytower state. If the package speaks one version of
 the
 interface and the worker another, Georama sends a job the worker reads differently, and
 the
@@ -66,13 +66,13 @@ first one to notice is usually a user staring at an empty map.
 
 ### Three Kinds of Pin
 
-The script `.github/scripts/qsl_pin.py` knows three kinds of pin:
+The script `.github/scripts/flytower_pin.py` knows three kinds of pin:
 
-| Kind     | Package pin           | Image tags                         | Moves?                        |
-|----------|-----------------------|------------------------------------|-------------------------------|
-| Release  | `@v26.1`              | `26.1-worker`, `26.1-exporter`     | never                         |
-| QSL PR   | `@refs/pull/133/head` | `pr-133-worker`, `pr-133-exporter` | with each push to the QSL PR  |
-| QSL main | `@main`               | `edge-worker`, `edge-exporter`     | with each merge into QSL main |
+| Kind          | Package pin           | Image tags                         | Moves?                             |
+|---------------|-----------------------|------------------------------------|------------------------------------|
+| Release       | `@v1`                 | `1-worker`, `1-exporter`           | never                              |
+| Flytower PR   | `@refs/pull/133/head` | `pr-133-worker`, `pr-133-exporter` | with each push to the Flytower PR  |
+| Flytower main | `@main`               | `edge-worker`, `edge-exporter`     | with each merge into Flytower main |
 
 Only the release stands still. The other two are moving targets, and that is the whole
 point of
@@ -80,36 +80,36 @@ the story.
 
 ### Why Main Is Not a Pin
 
-Pinning `@main` looks like the friendliest choice: always the newest QSL, no release to
+Pinning `@main` looks like the friendliest choice: always the newest Flytower, no release to
 wait
 for. It is a trap with a nice view, though:
 
 - **The package stands still, the images do not.** `uv lock` freezes `@main` to the
-  commit QSL
+  commit Flytower
   main had at that moment. The `edge-worker` and `edge-exporter` images are rebuilt on
   every
-  merge into QSL main. The morning after, the package in Georama and the worker in
+  merge into Flytower main. The morning after, the package in Georama and the worker in
   compose
   already speak two different versions of the interface, and no check in Georama notices
   it.
 - **A release could not be rebuilt.** A Georama release on `@main` would ship whatever
-  QSL main
-  was that day. A month later nobody can tell which QSL belongs to it, and nobody can
+  Flytower main
+  was that day. A month later nobody can tell which Flytower belongs to it, and nobody can
   build it
   again the same way.
 - **The release notes would have nothing to say.** Each Georama release opens with a
   block
-  answering "which QSL do I run with this Georama", written by
-  `.github/scripts/qsl_release_note.py`. That answer only exists for a QSL release.
+  answering "which Flytower do I run with this Georama", written by
+  `.github/scripts/flytower_release_note.py`. That answer only exists for a Flytower release.
 
-A QSL PR pin has the same problems, it just moves less often.
+A Flytower PR pin has the same problems, it just moves less often.
 
 ```mermaid
 flowchart LR
-    pin["pyproject.toml @main"] -->|uv lock| lock["uv.lock: QSL main at commit A"]
+    pin["pyproject.toml @main"] -->|uv lock| lock["uv.lock: Flytower main at commit A"]
     lock -->|uv sync - - frozen| georama["Georama image"]
-    qslmain["QSL main"] -->|each merge| edge["edge-worker / edge-exporter"]
-    qslmain -.->|" commit B, C, ... "| edge
+    flytowermain["Flytower main"] -->|each merge| edge["edge-worker / edge-exporter"]
+    flytowermain -.->|" commit B, C, ... "| edge
     georama <-->|" jobs on the queue "| edge
 ```
 
@@ -119,13 +119,13 @@ Georama stays on commit A, the edge images went on to B and C.
 
 Three workflows look after the pin, each at its own moment:
 
-| Workflow                | When                              | What it demands                                                    |
-|-------------------------|-----------------------------------|--------------------------------------------------------------------|
-| `qsl-version.yaml`      | every push and every PR to `main` | the three spots agree, `uv.lock` matches `pyproject.toml`          |
-| `qsl-release-gate.yaml` | PRs to `main`                     | a draft may pin anything, a ready PR pins a release                |
-| `release.yml`           | a Georama release                 | the pin is consistent and a release, before any image is published |
+| Workflow                     | When                              | What it demands                                                    |
+|------------------------------|-----------------------------------|--------------------------------------------------------------------|
+| `flytower-version.yaml`      | every push and every PR to `main` | the three spots agree, `uv.lock` matches `pyproject.toml`          |
+| `flytower-release-gate.yaml` | PRs to `main`                     | a draft may pin anything, a ready PR pins a release                |
+| `release.yml`                | a Georama release                 | the pin is consistent and a release, before any image is published |
 
-On a push to `main` itself `qsl-version.yaml` also demands a release, so a pin that
+On a push to `main` itself `flytower-version.yaml` also demands a release, so a pin that
 slipped
 past the gate, e.g. by a bypass, still turns red there.
 
@@ -135,43 +135,43 @@ The gate tells you what it found:
 pyproject.toml package: @main
 compose.yml worker: edge-worker
 compose.yml exporter: edge-exporter
-::error::pinned to QSL main, release QSL and bump the pin to it
+::error::pinned to Flytower main, release Flytower and bump the pin to it
 ```
 
-### Working Against an Unreleased QSL
+### Working Against an Unreleased Flytower
 
-None of this forbids working with an unreleased QSL, it only keeps it out of `main`:
+None of this forbids working with an unreleased Flytower, it only keeps it out of `main`:
 
-1. Open the Georama PR as a **draft** and pin the QSL PR (`@refs/pull/<n>/head`,
-   `pr-<n>-worker`, `pr-<n>-exporter`) or QSL main (`@main`, `edge-worker`,
+1. Open the Georama PR as a **draft** and pin the Flytower PR (`@refs/pull/<n>/head`,
+   `pr-<n>-worker`, `pr-<n>-exporter`) or Flytower main (`@main`, `edge-worker`,
    `edge-exporter`).
    The gate passes with a notice that the pin has to become a release before the merge.
 2. Run `uv lock` and commit `uv.lock` together with the pin, otherwise
-   `qsl-version.yaml`
+   `flytower-version.yaml`
    reports a stale lock.
-3. Once the QSL change is merged, release QSL.
+3. Once the Flytower change is merged, release Flytower.
 4. Bump all three spots to that release, run `uv lock` again, commit and mark the PR as
    ready.
 
 For local development there is no need to touch the pin at all:
-`compose.dev_with_qsl.yml`
-mounts your QSL checkout from `LOCAL_QSL_SOURCES` into Georama, where the entrypoint
+`compose.dev_with_flytower.yml`
+mounts your Flytower checkout from `LOCAL_FLYTOWER_SOURCES` into Georama, where the entrypoint
 swaps the
-locked QSL for it, and builds the worker and exporter images from the same sources.
+locked Flytower for it, and builds the worker and exporter images from the same sources.
 
-### Following QSL Main Without Pinning It
+### Following Flytower Main Without Pinning It
 
-Two places already follow QSL main, so `main` of Georama never has to:
+Two places already follow Flytower main, so `main` of Georama never has to:
 
 - **The edge image.** `edge_image.yml` builds the Georama edge image on every push to
   `main`
-  and points QSL to `@main` just for that build, without committing it. The release pin
+  and points Flytower to `@main` just for that build, without committing it. The release pin
   in
   `pyproject.toml` stays for releases and PR images.
-- **The compatibility run.** `qsl-compat.yaml` runs the Georama test suite against the
+- **The compatibility run.** `flytower-compat.yaml` runs the Georama test suite against the
   sources
-  of QSL main every Monday morning, and on demand against any QSL ref, e.g. `v26.2` or
-  `refs/pull/<n>/head`. It is the early warning before a QSL release, not a pin.
+  of Flytower main every Monday morning, and on demand against any Flytower ref, e.g. `v2` or
+  `refs/pull/<n>/head`. It is the early warning before a Flytower release, not a pin.
 
 ## GeoGirafe: themes.json and config.json
 
@@ -232,7 +232,7 @@ geogirafe:
 
 That tag is the version of GeoGirafe the `themes.json` format and the `config.json` are
 made
-for. Unlike the QSL pin, no workflow checks this today: there is no gate for the image
+for. Unlike the Flytower pin, no workflow checks this today: there is no gate for the image
 tag, no
 test of the `themes.json` against the viewer and no validation of `config.json` against
 the

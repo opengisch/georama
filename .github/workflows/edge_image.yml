@@ -28,13 +28,13 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
-      - name: Point QSL to main
-        # not committed, edge follows QSL main, the release pin in pyproject.toml stays
+      - name: Point Flytower to main
+        # not committed, edge follows Flytower main, the release pin in pyproject.toml stays
         # for releases and PR images
         # the image installs from uv.lock (uv sync --frozen), so uv add rewrites both
         run: |
-          uv add --no-sync --raw "qgis_server_light[dispatcher] @ git+https://github.com/opengisch/qgis-server-light.git@main"
-          grep -n "qgis-server-light.git" uv.lock
+          uv add --no-sync --raw "flytower[dispatcher] @ git+https://github.com/opengisch/flytower.git@main"
+          grep -n "flytower.git" uv.lock
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1

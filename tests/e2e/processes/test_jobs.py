@@ -2,7 +2,7 @@ from datetime import timedelta
 
 import pytest
 from django.utils import timezone
-from qgis_server_light.interface.dispatcher.common import JobState, Status
+from flytower.interface.dispatcher.common import JobState, Status
 
 from georama.core.factories import UserFactory
 from georama.processes.models import Job

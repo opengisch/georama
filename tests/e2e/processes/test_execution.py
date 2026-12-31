@@ -1,8 +1,8 @@
 import pytest
-from qgis_server_light.interface.dispatcher.common import JobState, Status
-from qgis_server_light.interface.job.common.input import ExecutionMode
-from qgis_server_light.interface.job.common.output import JobResult
-from qgis_server_light.interface.job.process.description import ProcessDescriptions
+from flytower.interface.dispatcher.common import JobState, Status
+from flytower.interface.job.common.input import ExecutionMode
+from flytower.interface.job.common.output import JobResult
+from flytower.interface.job.process.description import ProcessDescriptions
 
 from georama.processes.models import Job, Process
 
@@ -105,7 +105,7 @@ class TestExecution:
         }
         # the request on the wire for debugging, the source of the layer may hold a
         # password and is never stored
-        input_layer, distance = job.qsl_job_parameters["inputs"]
+        input_layer, distance = job.flytower_job_parameters["inputs"]
         assert input_layer["value"][0]["source"] == "**REDACTED**"
         assert input_layer["value"][0]["name"] == "rivers"
         assert distance == {"id": "DISTANCE", "value": [10.0]}

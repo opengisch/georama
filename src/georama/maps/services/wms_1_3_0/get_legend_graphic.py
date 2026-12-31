@@ -1,6 +1,6 @@
 import logging
 
-from qgis_server_light.interface.job.legend.input import QslJobParameterLegend
+from flytower.interface.job.legend.input import JobParameterLegend
 
 from georama.core.models import Organisation
 from georama.maps.interfaces.georama.requests import GetLegendGraphicRequestParams
@@ -17,7 +17,7 @@ class WmsGetLegendGraphic(WmsOperation):
 
     def prepare_job_content(
         self, service_params: GetLegendGraphicRequestParams
-    ) -> QslJobParameterLegend:
+    ) -> JobParameterLegend:
         accessible_published_as = self.obtain_accessible_layers(service_params.layer_list)
 
         if service_params.DPI:
@@ -27,7 +27,7 @@ class WmsGetLegendGraphic(WmsOperation):
         else:
             dpi = None
 
-        job = QslJobParameterLegend(
+        job = JobParameterLegend(
             layers=[],
             width=service_params.WIDTH,
             height=service_params.HEIGHT,
@@ -44,18 +44,20 @@ class WmsGetLegendGraphic(WmsOperation):
         ):
             datasource = published_as.datasource
             if requested_style_name == self.default_style_name:
-                qsl_job_layer = published_as.to_qsl_job_layer()
+                flytower_job_layer = published_as.to_flytower_job_layer()
             else:
                 try:
-                    qsl_job_layer = published_as.to_qsl_job_layer(style_name=requested_style_name)
+                    flytower_job_layer = published_as.to_flytower_job_layer(
+                        style_name=requested_style_name
+                    )
                 except LookupError:
                     raise ValueError(  # noqa: B904
                         f"Requested style {requested_style_name} is not"
                         f"defined for layer {datasource.name}"
                     )
 
-            logging.debug(f"Set style for layer to: {qsl_job_layer.style.name}")
-            job.layers.append(qsl_job_layer)
+            logging.debug(f"Set style for layer to: {flytower_job_layer.style.name}")
+            job.layers.append(flytower_job_layer)
 
         logging.debug(f"Legend job prepared successfully: {job}")
         return job

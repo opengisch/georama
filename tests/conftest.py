@@ -7,21 +7,21 @@ from django.conf import settings
 from django.core.cache import cache
 from faker import Faker
 from faker.utils.loading import find_available_providers
-from guardian.shortcuts import assign_perm
-from qgis_server_light.interface.common import Crs
-from qgis_server_light.interface.dispatcher.common import Status
-from qgis_server_light.interface.job.common.input import QslJobLayer
-from qgis_server_light.interface.job.common.output import JobResult
-from qgis_server_light.interface.job.process.description import (
-    QSL_LAYER_FORMAT,
+from flytower.interface.common import Crs
+from flytower.interface.dispatcher.common import Status
+from flytower.interface.job.common.input import JobLayer
+from flytower.interface.job.common.output import JobResult
+from flytower.interface.job.process.description import (
+    LAYER_FORMAT,
     InputDescription,
+    LayerKind,
+    LayerMarker,
     OutputDescription,
     ProcessDescription,
     ProcessDescriptions,
-    QslLayerKind,
-    QslLayerMarker,
     Schema,
 )
+from guardian.shortcuts import assign_perm
 
 from georama.core.factories import (
     AdminUserFactory,
@@ -38,12 +38,12 @@ from georama.integration.factories import (
     RasterFactory,
     VectorFactory,
 )
-from georama.maps.apps import qsl_redis_queue
+from georama.maps.apps import flytower_redis_queue
 from georama.maps.factories import MetadataFactory as MapsWmsLayerMetadataFactory
 from georama.maps.factories import WmsLayerFactory
 from georama.maps.maps_config import Config
 from georama.maps.models.wms_layer import WmsLayerUserObjectPermission
-from georama.processes.apps import qsl_redis_state_queue
+from georama.processes.apps import flytower_redis_state_queue
 from georama.processes.models import Process, ProcessInput
 from georama.webgis.factories import MetadataFactory as WebGisMetadataFactory
 from georama.webgis.factories import ThemeFactory
@@ -520,7 +520,7 @@ def user_with_membership_global_feature_layer_update_permission(
 
 @pytest.fixture
 def crs_factory():
-    """Creates crs as QSL resolves them, `None` creates a crs without identifiers."""
+    """Creates crs as Flytower resolves them, `None` creates a crs without identifiers."""
 
     def create_crs(code: int | None, axis_inverted: bool = False) -> Crs:
         if code is None:
@@ -548,7 +548,7 @@ def empty_cache():
 
 @pytest.fixture(autouse=True)
 def resolved_other_crs(crs_factory):
-    """The other crs are resolved by QSL at runtime, which is not available in tests."""
+    """The other crs are resolved by Flytower at runtime, which is not available in tests."""
     other_crs = [crs_factory(3857), crs_factory(4326, axis_inverted=True)]
     Config.resolved_other_crs.update({"maps": other_crs, "webgis": other_crs})
     yield Config.resolved_other_crs
@@ -568,27 +568,25 @@ def posted_jobs(monkeypatch):
         jobs.append(job_parameter)
         return jobs.answer
 
-    monkeypatch.setattr(qsl_redis_queue, "post", post)
+    monkeypatch.setattr(flytower_redis_queue, "post", post)
     yield jobs
 
 
 @pytest.fixture
 def render_job_result():
-    """Answer of QSL for render jobs, see `posted_jobs`."""
+    """Answer of Flytower for render jobs, see `posted_jobs`."""
     yield JobResult(id="job", data=b"png", content_type="image/png"), Status.SUCCESS.value
 
 
 @pytest.fixture
 def failed_render_job_result():
-    """Answer of QSL for render jobs it could not render, see `posted_jobs`."""
+    """Answer of Flytower for render jobs it could not render, see `posted_jobs`."""
     yield JobResult(id="job", data="error", content_type="text/plain"), Status.FAILURE.value
 
 
 @pytest.fixture
-def qsl_job_layer():
-    yield QslJobLayer(
-        id="layer", name="layer", source="{}", remote=True, folder_name="", driver="wms"
-    )
+def flytower_job_layer():
+    yield JobLayer(id="layer", name="layer", source="{}", remote=True, folder_name="", driver="wms")
 
 
 @pytest.fixture
@@ -627,11 +625,11 @@ def state_queue(monkeypatch):
         queue.dismissed.append(job_id)
         return queue.job_state
 
-    monkeypatch.setattr(qsl_redis_state_queue, "process_descriptions", process_descriptions)
-    monkeypatch.setattr(qsl_redis_state_queue, "submit", submit)
-    monkeypatch.setattr(qsl_redis_state_queue, "state", state)
-    monkeypatch.setattr(qsl_redis_state_queue, "wait", wait)
-    monkeypatch.setattr(qsl_redis_state_queue, "dismiss", dismiss)
+    monkeypatch.setattr(flytower_redis_state_queue, "process_descriptions", process_descriptions)
+    monkeypatch.setattr(flytower_redis_state_queue, "submit", submit)
+    monkeypatch.setattr(flytower_redis_state_queue, "state", state)
+    monkeypatch.setattr(flytower_redis_state_queue, "wait", wait)
+    monkeypatch.setattr(flytower_redis_state_queue, "dismiss", dismiss)
     yield queue
 
 
@@ -654,9 +652,9 @@ def buffer_process_description():
                 title="Input layer",
                 schema=Schema(
                     type="string",
-                    format=QSL_LAYER_FORMAT,
-                    x_qsl_layer=QslLayerMarker(
-                        kinds=[QslLayerKind.VECTOR],
+                    format=LAYER_FORMAT,
+                    x_flytower_layer=LayerMarker(
+                        kinds=[LayerKind.VECTOR],
                         geometry_types=["Point", "Line", "Polygon"],
                         source="QgsProcessingParameterFeatureSource",
                     ),
@@ -712,9 +710,9 @@ def merge_process_description():
                 title="Input layers",
                 schema=Schema(
                     type="string",
-                    format=QSL_LAYER_FORMAT,
-                    x_qsl_layer=QslLayerMarker(
-                        kinds=[QslLayerKind.VECTOR],
+                    format=LAYER_FORMAT,
+                    x_flytower_layer=LayerMarker(
+                        kinds=[LayerKind.VECTOR],
                         geometry_types=["Point", "Line", "Polygon", "Null"],
                         source="QgsProcessingParameterMultipleLayers",
                     ),
@@ -748,9 +746,9 @@ def export_layers_information_process_description():
                 title="Input layer(s)",
                 schema=Schema(
                     type="string",
-                    format=QSL_LAYER_FORMAT,
-                    x_qsl_layer=QslLayerMarker(
-                        kinds=[QslLayerKind.VECTOR, QslLayerKind.RASTER],
+                    format=LAYER_FORMAT,
+                    x_flytower_layer=LayerMarker(
+                        kinds=[LayerKind.VECTOR, LayerKind.RASTER],
                         geometry_types=["Point", "Line", "Polygon", "Null"],
                         source="QgsProcessingParameterMultipleLayers",
                     ),

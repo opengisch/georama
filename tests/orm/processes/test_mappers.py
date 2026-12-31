@@ -1,6 +1,6 @@
 import pytest
 from asgiref.sync import async_to_sync
-from qgis_server_light.interface.job.process import input as qsl
+from flytower.interface.job.process import input as flytower
 
 from georama.processes.interface.ogc_api.processes.part1.v_100.main import (
     Execute,
@@ -34,7 +34,7 @@ class TestProcessDescriptionMapper:
         process_detail = process_description_mapper.map_process_detail(buffer_process)
 
         # buffer takes vector layers, the dem is no choice. Each choice is the process
-        # input, the client never sees what QSL marked the layer input with
+        # input, the client never sees what Flytower marked the layer input with
         assert process_detail.inputs["INPUT"].schema == Schema(
             type="string",
             one_of=[
@@ -136,7 +136,9 @@ class TestExecuteMapper:
         assert distance.id == "DISTANCE"
         assert distance.value == [10.0]
         assert job_parameter.outputs == [
-            qsl.ExecuteOutput(id="OUTPUT", format=qsl.Format(media_type="application/geo+json"))
+            flytower.ExecuteOutput(
+                id="OUTPUT", format=flytower.Format(media_type="application/geo+json")
+            )
         ]
 
     def test_multiple_layers(

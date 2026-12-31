@@ -45,7 +45,7 @@ class TestOgcService:
             capabilities.capability.layer.layer[0].abstract.value
             == global_wms_layer_public_queryable.metadata.description
         )
-        styles = global_wms_layer_public_queryable.datasource.styles_to_qsl
+        styles = global_wms_layer_public_queryable.datasource.styles_to_flytower
         assert [s.name.value for s in capabilities.capability.layer.layer[0].style] == [
             style.name for style in styles
         ]
@@ -73,7 +73,7 @@ class TestOgcService:
             capabilities.feature_type_list.feature_type[0]
             .default_crs_or_other_crs_or_no_crs[0]
             .value
-            == global_wms_layer_public_queryable.datasource.crs_to_qsl.ogc_uri
+            == global_wms_layer_public_queryable.datasource.crs_to_flytower.ogc_uri
         )
         assert [
             crs.value
@@ -83,7 +83,7 @@ class TestOgcService:
         ] == [
             crs.ogc_uri
             for crs in Config().other_crs("maps")
-            if crs.ogc_uri != global_wms_layer_public_queryable.datasource.crs_to_qsl.ogc_uri
+            if crs.ogc_uri != global_wms_layer_public_queryable.datasource.crs_to_flytower.ogc_uri
         ]
         assert (
             capabilities.feature_type_list.feature_type[0].output_formats.format[0]

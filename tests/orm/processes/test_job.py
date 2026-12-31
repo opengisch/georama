@@ -4,9 +4,9 @@ import pytest
 from django.core.management import CommandError, call_command
 from django.db import OperationalError
 from django.utils import timezone
-from qgis_server_light.interface.dispatcher.common import JobState, Status
-from qgis_server_light.interface.job.common.output import JobResult
-from qgis_server_light.interface.job.process.output import Reference
+from flytower.interface.dispatcher.common import JobState, Status
+from flytower.interface.job.common.output import JobResult
+from flytower.interface.job.process.output import Reference
 
 from georama.processes.interface.ogc_api.processes.part1.v_100.main import StatusCode
 from georama.processes.models import Job, Process
@@ -221,8 +221,8 @@ class TestJobInputValues:
         job = Job(
             process=Process(algorithm_id="native:buffer"),
             job_parameters={"inputs": {"INPUT": "6f1c0f3e", "DISTANCE": 10.0}},
-            # on execution Georama sent the title of the process input as layer name to QSL
-            qsl_job_parameters={
+            # on execution Georama sent the title of the process input as layer name to Flytower
+            flytower_job_parameters={
                 "process_id": "native:buffer",
                 "inputs": [
                     {"id": "INPUT", "value": [{"id": "6f1c0f3e", "name": "rivers"}]},

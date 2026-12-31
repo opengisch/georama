@@ -5,7 +5,7 @@ icon: lucide/workflow
 # Processes
 
 Georama publishes QGIS processing algorithms as [OGC API - Processes - Part 1: Core](https://docs.ogc.org/is/18-062r2/18-062r2.html).
-Georama does not run the algorithms itself. QGIS-Server-Light process workers run them,
+Georama does not run the algorithms itself. Flytower process workers run them,
 and Georama decides who may run which process with which layers, keeps track of the jobs
 and hands out their results.
 
@@ -14,7 +14,7 @@ flowchart LR
     client["Client<br/>browser, QGIS, script"]
     georama["Georama<br/>processes app"]
     redis[("Redis<br/>jobs:process")]
-    worker["QSL process worker"]
+    worker["Flytower process worker"]
     output[("process-output<br/>volume")]
     client -->|" execute, status, results "| georama
     georama -->|" job with the resolved layers "| redis
@@ -27,7 +27,7 @@ flowchart LR
 ## What Gets Published
 
 **Processes.** Which algorithms are served is decided by the process workers, see the
-[worker documentation of QGIS-Server-Light](https://github.com/opengisch/qgis-server-light/blob/main/docs/src/usage.worker.cli.md).
+[worker documentation of Flytower](https://github.com/opengisch/flytower/blob/main/docs/src/usage.worker.cli.md).
 A publisher picks among them under *Publish processes from QGIS* in the management pages
 of the processes app. A published process is listed as long as a process worker serves
 it. When the workers run different QGIS versions or describe a process differently, the
@@ -36,7 +36,7 @@ management pages show a warning on it, so the deployment can be corrected.
 Processes the workers mark as internal are served for Georama itself. They are never
 offered for publishing.
 
-**Process inputs.** QGIS-Server-Light does not know which layers exist. A datasource is
+**Process inputs.** Flytower does not know which layers exist. A datasource is
 offered as layer to processes once it is published as process input, with the
 *ProcessInput* action on the datasource. An input of a process is offered the process
 inputs which fit it: the kind of layer (vector or raster) and, for vector layers, the
@@ -106,7 +106,7 @@ The process workers write the files, Georama serves them. So Georama and the hou
 need the directory the process workers write to, mounted at
 `GEORAMA_PROCESSES_OUTPUT_DIR`. In the compose stack it is the volume `process-output`.
 Where the workers write is described in the
-[worker documentation of QGIS-Server-Light](https://github.com/opengisch/qgis-server-light/blob/main/docs/src/usage.worker.cli.md).
+[worker documentation of Flytower](https://github.com/opengisch/flytower/blob/main/docs/src/usage.worker.cli.md).
 
 ## Dismissing a Job
 
@@ -136,18 +136,18 @@ Georama process counts on its own, so with several processes the effective rate 
 multiple of the setting.
 
 The process workers limit each job on their own, configured on the
-`qsl-process-worker` service:
+`flytower-process-worker` service:
 
-| Variable                      | What it limits                                                                                              |
-|-------------------------------|-------------------------------------------------------------------------------------------------------------|
-| `QSL_PROCESS_TIMEOUT`         | Seconds a job may run before it is stopped, `3600` by default.                                              |
-| `QSL_PROCESS_MAX_OUTPUT_SIZE` | Megabytes a job may write before it is stopped, `1024` by default.                                          |
-| `QSL_PROCESS_MAX_FEATURES`    | Features a vector layer input may have, `1000000` by default.                                               |
-| `QSL_PROCESS_WORKER_ONCE`     | `1` (the default): the worker starts fresh after every job, so no job sees what the one before left behind. |
+| Variable                           | What it limits                                                                                              |
+|------------------------------------|-------------------------------------------------------------------------------------------------------------|
+| `FLYTOWER_PROCESS_TIMEOUT`         | Seconds a job may run before it is stopped, `3600` by default.                                              |
+| `FLYTOWER_PROCESS_MAX_OUTPUT_SIZE` | Megabytes a job may write before it is stopped, `1024` by default.                                          |
+| `FLYTOWER_PROCESS_MAX_FEATURES`    | Features a vector layer input may have, `1000000` by default.                                               |
+| `FLYTOWER_PROCESS_WORKER_ONCE`     | `1` (the default): the worker starts fresh after every job, so no job sees what the one before left behind. |
 
 `0` switches a limit off. A job stopped by a limit fails with the reason as message. How
 the workers watch their jobs is described in the
-[worker documentation of QGIS-Server-Light](https://github.com/opengisch/qgis-server-light/blob/main/docs/src/usage.worker.cli.md#limits-of-a-process-job).
+[worker documentation of Flytower](https://github.com/opengisch/flytower/blob/main/docs/src/usage.worker.cli.md#limits-of-a-process-job).
 
 **Limits per client and attribution.** Georama doesn't limit per IP address and doesn't
 record who executed an anonymous job, such a job has no issuer. Behind a proxy, all

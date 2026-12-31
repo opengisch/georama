@@ -14,7 +14,7 @@ localized = True
 default_locale = "de_CH"
 
 # Maps the geometry generator names of the provider to the WKB type names (Qgis.WkbType)
-# QSL delivers in `geometry_type_wkb`.
+# Flytower delivers in `geometry_type_wkb`.
 GEOMETRY_TYPES_WKB: dict[str, str] = {
     "point": "Point",
     "linestring": "LineString",

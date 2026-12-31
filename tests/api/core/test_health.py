@@ -1,12 +1,12 @@
 from datetime import UTC, datetime
 
 import pytest
-from qgis_server_light.interface.dispatcher.common import Worker
-from qgis_server_light.interface.worker.info import EngineInfo, QgisInfo, Status
+from flytower.interface.dispatcher.common import Worker
+from flytower.interface.worker.info import EngineInfo, QgisInfo, Status
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from georama.maps.apps import qsl_redis_queue
+from georama.maps.apps import flytower_redis_queue
 
 
 class TestHealth:
@@ -84,8 +84,8 @@ class TestHealth:
         async def get_alive_workers():
             return alive_workers
 
-        monkeypatch.setattr(qsl_redis_queue, "is_reachable", is_reachable)
-        monkeypatch.setattr(qsl_redis_queue, "alive_workers", get_alive_workers)
+        monkeypatch.setattr(flytower_redis_queue, "is_reachable", is_reachable)
+        monkeypatch.setattr(flytower_redis_queue, "alive_workers", get_alive_workers)
 
         response = APIClient().get("/health/?f=json", SERVER_NAME="localhost")
         assert response.status_code == expected_status_code
@@ -103,8 +103,8 @@ class TestHealth:
         async def get_alive_workers():
             return []
 
-        monkeypatch.setattr(qsl_redis_queue, "is_reachable", is_reachable)
-        monkeypatch.setattr(qsl_redis_queue, "alive_workers", get_alive_workers)
+        monkeypatch.setattr(flytower_redis_queue, "is_reachable", is_reachable)
+        monkeypatch.setattr(flytower_redis_queue, "alive_workers", get_alive_workers)
 
         client = APIClient()
         # a logged in human, the session would be loaded from the database

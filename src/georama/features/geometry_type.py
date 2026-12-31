@@ -1,6 +1,6 @@
 from georama.core.exceptions.base import GeoramaBaseError
 
-# Maps the WKB type names (Qgis.WkbType) QSL delivers in `geometry_type_wkb` to the
+# Maps the WKB type names (Qgis.WkbType) Flytower delivers in `geometry_type_wkb` to the
 # GeoJSON (RFC 7946) geometry type. `None` marks types which have no GeoJSON
 # equivalent (no geometry, curves, surfaces). They can't be published.
 GEOJSON_GEOMETRY_TYPES: dict[str, str | None] = {
@@ -88,7 +88,7 @@ class UnsupportedGeometryTypeError(GeoramaBaseError):
 
 
 def geojson_geometry_type(geometry_type_wkb: str) -> str:
-    """Maps the WKB geometry type name delivered by QSL to its GeoJSON geometry type.
+    """Maps the WKB geometry type name delivered by Flytower to its GeoJSON geometry type.
 
     Args:
         geometry_type_wkb: The name of the QGIS WKB type, eg. `MultiPolygonZ`.

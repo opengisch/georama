@@ -2,11 +2,11 @@
 
 reload_dirs=(--reload-dir /app/src)
 
-# watches mounted qsl sources too (see compose.dev_with_qsl.yml)
-if [ -n "${DEV_QSL_SOURCES:-}" ]; then
+# watches mounted flytower sources too (see compose.dev_with_flytower.yml)
+if [ -n "${DEV_FLYTOWER_SOURCES:-}" ]; then
   reload_dirs+=(
-    --reload-dir "${DEV_QSL_SOURCES}/src/qgis_server_light/interface"
-    --reload-dir "${DEV_QSL_SOURCES}/src/qgis_server_light/dispatcher"
+    --reload-dir "${DEV_FLYTOWER_SOURCES}/src/flytower/interface"
+    --reload-dir "${DEV_FLYTOWER_SOURCES}/src/flytower/dispatcher"
   )
 fi
 

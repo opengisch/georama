@@ -1040,8 +1040,8 @@ msgid "QGIS version"
 msgstr "QGIS-Version"
 
 #: georama/integration/models/project.py
-msgid "The JSON config representation of the QGIS Project which was created by the QGIS-Server-Light exporter"
-msgstr "Die JSON-Darstellung der Konfiguration des QGIS-Projekts, erstellt vom QGIS-Server-Light-Exporter"
+msgid "The JSON config representation of the QGIS Project which was created by the Flytower exporter"
+msgstr "Die JSON-Darstellung der Konfiguration des QGIS-Projekts, erstellt vom Flytower-Exporter"
 
 #: georama/integration/models/project.py
 msgid "configuration"
@@ -1285,8 +1285,8 @@ msgid "WMS preview"
 msgstr "WMS-Vorschau"
 
 #: georama/maps/templates/maps/drf/wms_layer/includes/buttons/generate_preview.html
-msgid "Generate preview image of this layer directly from the QSL"
-msgstr "Vorschaubild dieses Layers direkt aus QSL erzeugen"
+msgid "Generate preview image of this layer directly from Flytower"
+msgstr "Vorschaubild dieses Layers direkt aus Flytower erzeugen"
 
 #: georama/maps/templates/maps/drf/wms_layer/includes/buttons/open_wms_layer.html
 msgid "Open layer as WMS"

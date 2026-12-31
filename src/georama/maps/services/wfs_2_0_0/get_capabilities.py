@@ -1,8 +1,8 @@
 import logging
 from xml.etree.ElementTree import QName
 
-from qgis_server_light.interface.common import Crs
-from qgis_server_light.interface.exporter.extract import BBox
+from flytower.interface.common import Crs
+from flytower.interface.exporter.extract import BBox
 from xsdata.formats.dataclass.serializers import JsonSerializer, XmlSerializer
 
 from georama.maps.interfaces.ogc.wfs_2_0_0 import (
@@ -58,7 +58,7 @@ class WfsGetCapabilities(WfsOperation):
                 self.create_feature_type(
                     f"{self.own_namespace}:{self.encode_layer_name(wms_layer.identifier)}",
                     wms_layer.metadata.title,
-                    self.supported_crs(wms_layer.datasource.crs_to_qsl),
+                    self.supported_crs(wms_layer.datasource.crs_to_flytower),
                     bbox,
                     self.url,
                 )

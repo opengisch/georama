@@ -24,14 +24,14 @@ several configuration classes, and `DJANGO_CONFIGURATION` selects which one is a
 `Base` holds the restrictive defaults shared by all configurations, so most values have
 to be set explicitly in production. `Dev` provides defaults for the values which are the
 same on every developer machine (e.g. allowed hosts and origins), the values which
-depend on the services of the stack (e.g. the QSL and database addresses) are set by
+depend on the services of the stack (e.g. the Flytower and database addresses) are set by
 `compose.yml`.
 
 Each setting reads an environment variable named `<PREFIX>_<SETTING>`. The prefix is
 `DJANGO` for settings of Django and Django apps (e.g. `DJANGO_SECRET_KEY`,
 `DJANGO_CORS_ALLOWED_ORIGINS` for django-cors-headers) and `GEORAMA` for Georama
 settings (e.g. `GEORAMA_DB_NAME`). Settings shared with other applications are read
-without prefix (e.g. `QSL_REDIS_URL`, also read by QSL).
+without prefix (e.g. `FLYTOWER_REDIS_URL`, also read by Flytower).
 
 ### Environment Files
 
@@ -41,7 +41,7 @@ without prefix (e.g. `QSL_REDIS_URL`, also read by QSL).
 | `.env`         | Your actual configuration, read by Docker Compose (not committed to git)   |
 
 Docker Compose only passes the variables to the containers which the compose files
-reference. The values of the stack (e.g. `GEORAMA_QSL_EXPORTER_URL`) are set directly in
+reference. The values of the stack (e.g. `GEORAMA_FLYTOWER_EXPORTER_URL`) are set directly in
 `compose.yml`, `.env` provides the secrets and the variant specific values. For
 production, see the [example](#production-example) below.
 
@@ -120,26 +120,26 @@ PostgreSQL 15 or newer is required. The stack ships `postgis/postgis:17-3.5`.
     The values of `.env.example` are placeholders for development: don't use them, in
     particular the password, for a deployment.
 
-### QGIS-Server-Light
+### Flytower
 
-`GEORAMA_QSL_EXPORTER_URL`
-: Full URL of the QSL exporter endpoint. Georama `POST`s the path of a QGIS project to
+`GEORAMA_FLYTOWER_EXPORTER_URL`
+: Full URL of the Flytower exporter endpoint. Georama `POST`s the path of a QGIS project to
 it when a project is imported, and receives the project description back.
 
-    - **Dev**: set by `compose.yml` to `http://qsl-exporter:5000/export`, no need to
+    - **Dev**: set by `compose.yml` to `http://flytower-exporter:5000/export`, no need to
       put it in `.env`.
     - **Prod**: required. Use the full endpoint, including the `/export` path, e.g.
-      `http://qsl-exporter:5000/export`.
+      `http://flytower-exporter:5000/export`.
 
-`QSL_REDIS_URL`
-: URL of the Redis instance used as job queue between Georama and the QSL rendering
-workers (`qsl-worker`) and process workers (`qsl-process-worker`). Note that this variable has **no** `GEORAMA_` prefix: it is
-shared with QSL, which reads the same name.
+`FLYTOWER_REDIS_URL`
+: URL of the Redis instance used as job queue between Georama and the Flytower rendering
+workers (`flytower-worker`) and process workers (`flytower-process-worker`). Note that this variable has **no** `GEORAMA_` prefix: it is
+shared with Flytower, which reads the same name.
 
-    - **Dev**: set by `compose.yml` to `redis://qsl-redis:6379`, for Georama and the
-      QSL workers.
-    - **Prod**: required, e.g. `redis://qsl-redis:6379`. It must point to the same Redis
-      as the QSL workers.
+    - **Dev**: set by `compose.yml` to `redis://flytower-redis:6379`, for Georama and the
+      Flytower workers.
+    - **Prod**: required, e.g. `redis://flytower-redis:6379`. It must point to the same Redis
+      as the Flytower workers.
 
 ### Georama
 
@@ -173,11 +173,11 @@ space separated. Typically the GeoGirafe URL.
 
 `GEORAMA_DATA_INTEGRATION_ROOT`
 : Directory containing the QGIS projects and their data, with one sub-folder per
-organisation (the global organisation folder is created at startup). QSL must see the
+organisation (the global organisation folder is created at startup). Flytower must see the
 same files.
 
     - **Dev**: set by `compose.yml` to `/io/data`, where `LOCAL_PROJECTS` (default
-      `./tests/resources/projects`) is mounted in Georama and the QSL services.
+      `./tests/resources/projects`) is mounted in Georama and the Flytower services.
     - **Prod**: required, but already set to `/io` by the production image: mount your
       projects volume there, or override the variable.
 
@@ -185,22 +185,22 @@ same files.
 
 ### Georama
 
-| Variable                                                   | Default                                | Purpose                                                                                                                     |
-|------------------------------------------------------------|----------------------------------------|-----------------------------------------------------------------------------------------------------------------------------|
-| `GEORAMA_LOG_LEVEL`                                        | `INFO` (Dev: `DEBUG`)                  | Log level of Georama (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`, case insensitive).                                   |
-| `GEORAMA_SITE_TITLE`                                       | `Georama`                              | Title displayed in the templates.                                                                                           |
-| `GEORAMA_ORGANISATION_GLOBAL_PUBLIC_ACCESS`                | `true`                                 | Whether the global organisation (the bare `GEORAMA_ORGANISATION_DOMAIN`) is accessible without being logged in.             |
-| `GEORAMA_ORGANISATION_NOT_AUTHENTICATED_TARGET`            | `core:login`                           | Name of the view anonymous users are redirected to when they access a non public organisation.                              |
+| Variable                                                   | Default                                | Purpose                                                                                                                          |
+|------------------------------------------------------------|----------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
+| `GEORAMA_LOG_LEVEL`                                        | `INFO` (Dev: `DEBUG`)                  | Log level of Georama (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`, case insensitive).                                        |
+| `GEORAMA_SITE_TITLE`                                       | `Georama`                              | Title displayed in the templates.                                                                                                |
+| `GEORAMA_ORGANISATION_GLOBAL_PUBLIC_ACCESS`                | `true`                                 | Whether the global organisation (the bare `GEORAMA_ORGANISATION_DOMAIN`) is accessible without being logged in.                  |
+| `GEORAMA_ORGANISATION_NOT_AUTHENTICATED_TARGET`            | `core:login`                           | Name of the view anonymous users are redirected to when they access a non public organisation.                                   |
 | `GEORAMA_ORGANISATION_OIDC_AUTO_APPROVE_MEMBERSHIP`        | `false`                                | Activate memberships created on OIDC login right away. Otherwise an administrator has to approve before a user can access a non-public organisation or use their object permissions. |
-| `GEORAMA_ORGANISATION_MEMBERSHIP_EXEMPT_VIEWS`             | _empty_                                | Space separated view names reachable without organisation membership. **Use with caution**, it may expose data.             |
-| `GEORAMA_DATA_INTEGRATION_GLOBAL_ORGANISATION_FOLDER`      | `global`                               | Name of the global organisation folder inside `GEORAMA_DATA_INTEGRATION_ROOT`.                                              |
-| `GEORAMA_JOB_TIMEOUT`                                      | `1000`                                 | Timeout of the rendering jobs sent to QSL through Redis, **_in seconds_**.                                                  |
-| `GEORAMA_WEBGIS_OGC_SERVER_NAME`                           | `georama.webgis`                       | Name of the Georama OGC server in the `themes.json` served to GeoGirafe.                                                    |
-| `GEORAMA_LIST_PAGE_SIZES`                                  | `10 25 50 100 200 500`                 | Page sizes proposed in the lists of the user interface.                                                                     |
-| `GEORAMA_MAPS_OGC_OTHER_CRS`                               | `EPSG:3857 EPSG:4326`                  | Space separated crs (e.g. EPSG codes) offered by the WFS of the maps app besides the layer crs (OtherCRS), resolved by QSL. |
-| `GEORAMA_WEBGIS_OGC_OTHER_CRS`                             | `EPSG:3857 EPSG:4326`                  | Same as `GEORAMA_MAPS_OGC_OTHER_CRS` for the WFS of the webgis app.                                                         |
-| `GEORAMA_FEATURES_REPRESENT_VALUES`                        | `true`                                 | OGC API - Features items show the label of ValueMap fields, as QGIS Server does. Writes take the stored value.              |
-| `GEORAMA_DOCUMENTATION_URL`                                | `https://opengisch.github.io/georama/` | Georama docs url which is used in the templates.                                                                            |
+| `GEORAMA_ORGANISATION_MEMBERSHIP_EXEMPT_VIEWS`             | _empty_                                | Space separated view names reachable without organisation membership. **Use with caution**, it may expose data.                  |
+| `GEORAMA_DATA_INTEGRATION_GLOBAL_ORGANISATION_FOLDER`      | `global`                               | Name of the global organisation folder inside `GEORAMA_DATA_INTEGRATION_ROOT`.                                                   |
+| `GEORAMA_JOB_TIMEOUT`                                      | `1000`                                 | Timeout of the rendering jobs sent to Flytower through Redis, **_in seconds_**.                                                  |
+| `GEORAMA_WEBGIS_OGC_SERVER_NAME`                           | `georama.webgis`                       | Name of the Georama OGC server in the `themes.json` served to GeoGirafe.                                                         |
+| `GEORAMA_LIST_PAGE_SIZES`                                  | `10 25 50 100 200 500`                 | Page sizes proposed in the lists of the user interface.                                                                          |
+| `GEORAMA_MAPS_OGC_OTHER_CRS`                               | `EPSG:3857 EPSG:4326`                  | Space separated crs (e.g. EPSG codes) offered by the WFS of the maps app besides the layer crs (OtherCRS), resolved by Flytower. |
+| `GEORAMA_WEBGIS_OGC_OTHER_CRS`                             | `EPSG:3857 EPSG:4326`                  | Same as `GEORAMA_MAPS_OGC_OTHER_CRS` for the WFS of the webgis app.                                                              |
+| `GEORAMA_FEATURES_REPRESENT_VALUES`                        | `true`                                 | OGC API - Features items show the label of ValueMap fields, as QGIS Server does. Writes take the stored value.                   |
+| `GEORAMA_DOCUMENTATION_URL`                                | `https://opengisch.github.io/georama/` | Georama docs url which is used in the templates.                                                                                 |
 
 ### Processes
 
@@ -278,29 +278,29 @@ Georama can delegate the login to an OpenID Connect provider (e.g. Keycloak) thr
 These variables are only used by Docker Compose, when building the images or starting
 the stack. They have no effect on the production image itself.
 
-| Variable                           | Default                          | Purpose                                                                                                                                                                                                                |
-|------------------------------------|----------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `COMPOSE_FILE`                     | `compose.yml`                    | Variant of the stack: prod like (unset), dev (`compose.yml:compose.dev.yml`) or dev with local QSL sources (`compose.yml:compose.dev.yml:compose.dev_with_qsl.yml`).                                                   |
-| `PLATFORM`                         | `linux/amd64`                    | Platform of the services.                                                                                                                                                                                              |
-| `LOCAL_PROJECTS`                   | `./tests/resources/projects`     | Directory with the QGIS projects, mounted as `/io/data` in Georama and the QSL services.                                                                                                                               |
-| `HOST_GEORAMA_DB_PORT`             | `5432`                           | The port which is used to expose georamas db so one can connect directly to inspect tables and data.                                                                                                                   |
-| `HOST_QSL_REDIS_PORT`              | `1234`                           | The port which is used to expose QSL redis so one can connect directly to inspect content.                                                                                                                             |
-| `PG_SERVICE_CONF`                  | `./docker/pg_service.conf`       | PostgreSQL service file, mounted in Georama and the QSL services (`PGSERVICEFILE`).                                                                                                                                    |
-| `QSL_WORKER_REPLICAS`              | `4`                              | Number of QSL workers (`compose.dev_with_qsl.yml` always runs 1).                                                                                                                                                      |
-| `QSL_PROCESS_WORKER_REPLICAS`      | `1`                              | Number of QSL process workers (`compose.dev_with_qsl.yml` always runs 1).                                                                                                                                              |
-| `QSL_WORKER_LOG_LEVEL`             | `info`                           | Log level of the QSL workers (`debug`, `info`, …), `debug` in `compose.dev_with_qsl.yml`.                                                                                                                              |
-| `QSL_PROCESS_WORKER_LOG_LEVEL`     | `info`                           | Log level of the QSL process workers, as above.                                                                                                                                                                        |
-| `QSL_EXPORTER_LOG_LEVEL`           | `info`                           | Log level of the QSL exporter, as above.                                                                                                                                                                               |
-| `QSL_PROCESS_ALLOWLIST`            | `native:buffer,native:centroids` | Passed to the process workers, the algorithms they serve, see the [worker documentation of QGIS-Server-Light](https://github.com/opengisch/qgis-server-light/blob/main/docs/src/usage.worker.cli.md).                  |
-| `QSL_PROCESS_INTERNAL_ALLOWLIST`   | _empty_                          | Passed to the process workers, the algorithms they serve for Georama only, see the [worker documentation of QGIS-Server-Light](https://github.com/opengisch/qgis-server-light/blob/main/docs/src/usage.worker.cli.md). |
-| `UID`                              | `1000`                           | **Dev**, **required on Linux** when your ids differ from the default: user id (`id -u`) of the container user, so that files created in the mounted repository belong to you.                                          |
-| `GID`                              | `1000`                           | **Dev**, **required on Linux**, as above: group id (`id -g`) of the container user.                                                                                                                                    |
-| `PYTHON_VERSION`                   | `3.12`                           | **Dev**: Python version of the development image.                                                                                                                                                                      |
-| `GEORAMA_DEV_AUTOSTART`            | `1`                              | **Dev**: start Georama in the container (`1`) or let it idle (`0`), e.g. to start it yourself for debugging or in a devcontainer.                                                                                      |
-| `LOCAL_QSL_SOURCES`                | _unset_                          | **Dev with local QSL sources**, mandatory: absolute path to your local qgis-server-light checkout.                                                                                                                     |
-| `QSL_WORKER_DEV_AUTOSTART`         | `1`                              | **Dev with local QSL sources**: same as `GEORAMA_DEV_AUTOSTART` for the QSL worker.                                                                                                                                    |
-| `QSL_PROCESS_WORKER_DEV_AUTOSTART` | `1`                              | **Dev with local QSL sources**: as above, for the QSL process worker.                                                                                                                                                  |
-| `QSL_EXPORTER_DEV_AUTOSTART`       | `1`                              | **Dev with local QSL sources**: as above, for the QSL exporter.                                                                                                                                                        |
+| Variable                                | Default                          | Purpose                                                                                                                                                                                                                |
+|-----------------------------------------|----------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `COMPOSE_FILE`                          | `compose.yml`                    | Variant of the stack: prod like (unset), dev (`compose.yml:compose.dev.yml`) or dev with local Flytower sources (`compose.yml:compose.dev.yml:compose.dev_with_flytower.yml`).                                         |
+| `PLATFORM`                              | `linux/amd64`                    | Platform of the services.                                                                                                                                                                                              |
+| `LOCAL_PROJECTS`                        | `./tests/resources/projects`     | Directory with the QGIS projects, mounted as `/io/data` in Georama and the Flytower services.                                                                                                                          |
+| `HOST_GEORAMA_DB_PORT`                  | `5432`                           | The port which is used to expose georamas db so one can connect directly to inspect tables and data.                                                                                                                   |
+| `HOST_FLYTOWER_REDIS_PORT`              | `1234`                           | The port which is used to expose Flytower redis so one can connect directly to inspect content.                                                                                                                        |
+| `PG_SERVICE_CONF`                       | `./docker/pg_service.conf`       | PostgreSQL service file, mounted in Georama and the Flytower services (`PGSERVICEFILE`).                                                                                                                               |
+| `FLYTOWER_WORKER_REPLICAS`              | `4`                              | Number of Flytower workers (`compose.dev_with_flytower.yml` always runs 1).                                                                                                                                            |
+| `FLYTOWER_PROCESS_WORKER_REPLICAS`      | `1`                              | Number of Flytower process workers (`compose.dev_with_flytower.yml` always runs 1).                                                                                                                                    |
+| `FLYTOWER_WORKER_LOG_LEVEL`             | `info`                           | Log level of the Flytower workers (`debug`, `info`, …), `debug` in `compose.dev_with_flytower.yml`.                                                                                                                    |
+| `FLYTOWER_PROCESS_WORKER_LOG_LEVEL`     | `info`                           | Log level of the Flytower process workers, as above.                                                                                                                                                                   |
+| `FLYTOWER_EXPORTER_LOG_LEVEL`           | `info`                           | Log level of the Flytower exporter, as above.                                                                                                                                                                          |
+| `FLYTOWER_PROCESS_ALLOWLIST`            | `native:buffer,native:centroids` | Passed to the process workers, the algorithms they serve, see the [worker documentation of Flytower](https://github.com/opengisch/flytower/blob/main/docs/src/usage.worker.cli.md).                                    |
+| `FLYTOWER_PROCESS_INTERNAL_ALLOWLIST`   | _empty_                          | Passed to the process workers, the algorithms they serve for Georama only, see the [worker documentation of Flytower](https://github.com/opengisch/flytower/blob/main/docs/src/usage.worker.cli.md).                   |
+| `UID`                                   | `1000`                           | **Dev**, **required on Linux** when your ids differ from the default: user id (`id -u`) of the container user, so that files created in the mounted repository belong to you.                                          |
+| `GID`                                   | `1000`                           | **Dev**, **required on Linux**, as above: group id (`id -g`) of the container user.                                                                                                                                    |
+| `PYTHON_VERSION`                        | `3.12`                           | **Dev**: Python version of the development image.                                                                                                                                                                      |
+| `GEORAMA_DEV_AUTOSTART`                 | `1`                              | **Dev**: start Georama in the container (`1`) or let it idle (`0`), e.g. to start it yourself for debugging or in a devcontainer.                                                                                      |
+| `LOCAL_FLYTOWER_SOURCES`                | _unset_                          | **Dev with local Flytower sources**, mandatory: absolute path to your local flytower checkout.                                                                                                                         |
+| `FLYTOWER_WORKER_DEV_AUTOSTART`         | `1`                              | **Dev with local Flytower sources**: same as `GEORAMA_DEV_AUTOSTART` for the Flytower worker.                                                                                                                          |
+| `FLYTOWER_PROCESS_WORKER_DEV_AUTOSTART` | `1`                              | **Dev with local Flytower sources**: as above, for the Flytower process worker.                                                                                                                                        |
+| `FLYTOWER_EXPORTER_DEV_AUTOSTART`       | `1`                              | **Dev with local Flytower sources**: as above, for the Flytower exporter.                                                                                                                                              |
 
 ## Summary: Dev vs Prod
 
@@ -312,8 +312,8 @@ the stack. They have no effect on the production image itself.
 | `DJANGO_CSRF_TRUSTED_ORIGINS`   | default                              | **required**                            |
 | `DJANGO_CORS_ALLOWED_ORIGINS`   | default                              | **required**                            |
 | `GEORAMA_DB_*`                  | **required** (`.env.example` values) | **required**                            |
-| `GEORAMA_QSL_EXPORTER_URL`      | set by `compose.yml`                 | **required**                            |
-| `QSL_REDIS_URL`                 | set by `compose.yml`                 | **required**                            |
+| `GEORAMA_FLYTOWER_EXPORTER_URL` | set by `compose.yml`                 | **required**                            |
+| `FLYTOWER_REDIS_URL`            | set by `compose.yml`                 | **required**                            |
 | `GEORAMA_ORGANISATION_DOMAIN`   | ignored (`localhost`)                | **required**                            |
 | `GEORAMA_WEBGISURL`             | set by `compose.yml`                 | **required**                            |
 | `GEORAMA_DATA_INTEGRATION_ROOT` | set by `compose.yml`                 | **required**, set to `/io` by the image |
@@ -341,6 +341,6 @@ GEORAMA_ORGANISATION_DOMAIN=georama.example.com
 GEORAMA_WEBGISURL=https://map.example.com
 DJANGO_CORS_ALLOWED_ORIGINS=https://map.example.com
 
-GEORAMA_QSL_EXPORTER_URL=http://qsl-exporter:5000/export
-QSL_REDIS_URL=redis://qsl-redis:6379
+GEORAMA_FLYTOWER_EXPORTER_URL=http://flytower-exporter:5000/export
+FLYTOWER_REDIS_URL=redis://flytower-redis:6379
 ```

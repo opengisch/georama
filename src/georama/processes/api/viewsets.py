@@ -16,8 +16,8 @@ from django.utils.translation import gettext_lazy
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiResponse, extend_schema
-from qgis_server_light.interface.job.common.input import ExecutionMode
-from qgis_server_light.interface.job.process.description import ProcessDescriptions
+from flytower.interface.job.common.input import ExecutionMode
+from flytower.interface.job.process.description import ProcessDescriptions
 from rest_framework import filters, renderers, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import (
@@ -40,7 +40,7 @@ from georama.core.common.api import (
 from georama.core.common.menu import ActionType, Breadcrumb, BreadcrumbAction
 from georama.core.common.request import GeoramaDrfRequest
 from georama.integration.models import Datasource
-from georama.processes.adapter import qsl
+from georama.processes.adapter import flytower
 from georama.processes.api.exceptions import OgcApiException
 from georama.processes.api.serializers import (
     JobSerializer,
@@ -211,7 +211,7 @@ class ConformanceView(APIView):
 
 
 class ProcessDescriptionMixin:
-    """Attaches the description QSL serves to the processes of a page and to a single
+    """Attaches the description Flytower serves to the processes of a page and to a single
     process, which gets the description the client sees too.
     """
 
@@ -220,7 +220,7 @@ class ProcessDescriptionMixin:
 
     async def aget_object(self):
         process = await super().aget_object()
-        process.process_description = await qsl.process_description(process.algorithm_id)
+        process.process_description = await flytower.process_description(process.algorithm_id)
         if process.served:
             process_description_mapper = ProcessDescriptionMapper(
                 self.request.build_absolute_uri, await self.aprocess_inputs()
@@ -238,7 +238,7 @@ class ProcessWarningMixin(ProcessDescriptionMixin):
 
     async def aprepare_page(self, page) -> list[Process]:
         processes = await super().aprepare_page(page)
-        process_warnings = await qsl.process_warnings_by_algorithm_id(
+        process_warnings = await flytower.process_warnings_by_algorithm_id(
             process.algorithm_id for process in processes
         )
         for process in processes:
@@ -247,7 +247,7 @@ class ProcessWarningMixin(ProcessDescriptionMixin):
 
     async def aget_object(self):
         process = await super().aget_object()
-        process.process_warning = await qsl.process_warning(process.algorithm_id)
+        process.process_warning = await flytower.process_warning(process.algorithm_id)
         return process
 
 
@@ -305,7 +305,7 @@ class ManageProcessViewSet(ProcessWarningMixin, GeoramaManagerWithPermissionsVie
         return context
 
     async def acreate(self, request: GeoramaDrfRequest, *args, **kwargs):
-        self.process_descriptions = await qsl.process_descriptions()
+        self.process_descriptions = await flytower.process_descriptions()
         response = await super().acreate(request, *args, **kwargs)
         if request.accepted_renderer.format == "html":
             return redirect(reverse(self.url_name_list))
@@ -314,10 +314,10 @@ class ManageProcessViewSet(ProcessWarningMixin, GeoramaManagerWithPermissionsVie
     async def perform_acreate(self, serializer):
         # the answer shows the process with its title and warning like the list does
         await serializer.asave(organisation=self.request.georama_organisation)
-        serializer.instance.process_description = await qsl.process_description(
+        serializer.instance.process_description = await flytower.process_description(
             serializer.instance.algorithm_id
         )
-        serializer.instance.process_warning = await qsl.process_warning(
+        serializer.instance.process_warning = await flytower.process_warning(
             serializer.instance.algorithm_id
         )
 
@@ -356,8 +356,8 @@ class ManageProcessViewSet(ProcessWarningMixin, GeoramaManagerWithPermissionsVie
         )
 
         search = request.query_params.get("search", "")
-        process_descriptions = await qsl.process_descriptions()
-        algorithms = qsl.non_published_process_descriptions(
+        process_descriptions = await flytower.process_descriptions()
+        algorithms = flytower.non_published_process_descriptions(
             process_descriptions, published_algorithm_ids, search
         )
         ordering_filter = filters.OrderingFilter()
@@ -536,7 +536,7 @@ class ProcessViewSet(
 
     async def afilter_queryset(self, queryset):
         queryset = await super().afilter_queryset(queryset)
-        return queryset.filter(algorithm_id__in=await qsl.served_algorithm_ids())
+        return queryset.filter(algorithm_id__in=await flytower.served_algorithm_ids())
 
     async def aexecutable_processes(self) -> list[Process]:
         """Collects the processes the user may execute, each with the description a
@@ -655,19 +655,19 @@ class ProcessViewSet(
             expires=created_at + Config().job_expire,
             process=process,
             job_parameters=serializer.data,
-            qsl_job_parameters=DictEncoder().encode(execute_mapper.redacted(job_parameter)),
+            flytower_job_parameters=DictEncoder().encode(execute_mapper.redacted(job_parameter)),
         )
 
         if is_html:
-            await qsl.submit_job(str(job.id), job_parameter)
+            await flytower.submit_job(str(job.id), job_parameter)
             return redirect(reverse("processes:job-detail", kwargs={"jobId": job.pk}))
         if self.prefers_async(request):
-            await qsl.submit_job(str(job.id), job_parameter)
+            await flytower.submit_job(str(job.id), job_parameter)
             return self.job_status_response(
                 request, job, headers={"Preference-Applied": "respond-async"}
             )
-        await qsl.submit_job(str(job.id), job_parameter, ExecutionMode.SYNC)
-        job.apply_state(await qsl.wait_for_job(str(job.id)))
+        await flytower.submit_job(str(job.id), job_parameter, ExecutionMode.SYNC)
+        job.apply_state(await flytower.wait_for_job(str(job.id)))
         await job.asave()
         job_mapper = JobMapper(request.build_absolute_uri)
         if job.status == StatusCode.SUCCESSFUL:
@@ -996,7 +996,7 @@ class JobViewSet(
 
     @staticmethod
     async def arefresh_state(job: Job):
-        """Asks QSL for the state of an unfinished job and saves it on the record.
+        """Asks Flytower for the state of an unfinished job and saves it on the record.
 
         Args:
             job: The job to refresh.
@@ -1004,7 +1004,7 @@ class JobViewSet(
         # lazy sync, finished jobs don't change anymore
         if job.is_finished:
             return
-        job.apply_state(await qsl.job_state(str(job.id)))
+        job.apply_state(await flytower.job_state(str(job.id)))
         await job.asave()
 
     # only to carry the schema, `extend_schema_view` doesn't know the `alist` of adrf
@@ -1038,7 +1038,7 @@ class JobViewSet(
     async def adestroy(self, request: GeoramaDrfRequest, *args, **kwargs):
         """Dismisses the job instead of deleting it, the record stays until it expires so
         the client still finds out what became of its job. Dismissing twice does no harm,
-        a finished job is never sent to QSL.
+        a finished job is never sent to Flytower.
         """
         job = await self.aget_object()
         if job.is_finished:
@@ -1048,7 +1048,7 @@ class JobViewSet(
             # the worker still writes into the job dir, it removes the dir itself once it
             # canceled the job. The record doesn't wait for it, a job which succeeded just
             # before the cancel keeps its files until the expiry.
-            await qsl.dismiss_job(str(job.id))
+            await flytower.dismiss_job(str(job.id))
         job.dismiss()
         await job.asave()
         if request.accepted_renderer.format == "html":

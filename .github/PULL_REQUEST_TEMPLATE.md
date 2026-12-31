@@ -38,12 +38,12 @@
 # Screenshots / Evidence (if applicable)
 <!-- If your changes affect the UI, please include screenshots or a short recording demonstrating the fix. -->
 
-# QGIS-Server-Light
+# Flytower
 <!-- Only if relevant -->
-QSL: opengisch/qgis-server-light#
+Flytower: opengisch/flytower#
 
-- [ ] Pinned to an unreleased QSL PR (`@refs/pull/<n>/head` in `pyproject.toml`, `pr-<n>-worker` / `pr-<n>-exporter` in `compose.yml`), this PR stays a draft until it is released and the pin is bumped
-- [ ] QSL pin bumped to a release in `pyproject.toml` and both `compose.yml` images (label `qsl-bump`)
+- [ ] Pinned to an unreleased Flytower PR (`@refs/pull/<n>/head` in `pyproject.toml`, `pr-<n>-worker` / `pr-<n>-exporter` in `compose.yml`), this PR stays a draft until it is released and the pin is bumped
+- [ ] Flytower pin bumped to a release in `pyproject.toml` and both `compose.yml` images (label `flytower-bump`)
 
 # Related Issues
 <!-- Link any related issues here (e.g., Closes #123) -->

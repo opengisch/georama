@@ -44,16 +44,16 @@ jobs:
     needs: check
     uses: ./.github/workflows/migrations.yaml
 
-  # a release never states a QSL pin that isn't consistent or isn't a QSL release
-  qsl-version:
+  # a release never states a Flytower pin that isn't consistent or isn't a Flytower release
+  flytower-version:
     needs: check
-    uses: ./.github/workflows/qsl-version.yaml
+    uses: ./.github/workflows/flytower-version.yaml
     with:
       require-release: true
 
   docker-image-release:
     runs-on: ubuntu-latest
-    needs: [ check, test, migrations, qsl-version ]
+    needs: [ check, test, migrations, flytower-version ]
     permissions:
       packages: write
     steps:
@@ -120,7 +120,7 @@ jobs:
 
   github-release:
     runs-on: ubuntu-latest
-    needs: [ check, docker-image-release, qsl-version ]
+    needs: [ check, docker-image-release, flytower-version ]
     permissions:
       contents: write
       packages: read
@@ -148,14 +148,14 @@ jobs:
           --format '{{ json .SBOM.SPDX }}'
           > "georama-${GITHUB_REF_NAME}.spdx.json"
 
-      - name: Write QGIS-Server-Light compatibility
+      - name: Write Flytower compatibility
         env:
           GH_TOKEN: ${{ github.token }}
-        # answers "which QSL do I run with this georama", links every QSL release skipped on the way
-        run: python3 .github/scripts/qsl_release_note.py --tag "${GITHUB_REF_NAME}" --output qsl-compatibility.md
+        # answers "which Flytower do I run with this georama", links every Flytower release skipped on the way
+        run: python3 .github/scripts/flytower_release_note.py --tag "${GITHUB_REF_NAME}" --output flytower-compatibility.md
 
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        # notes: the QSL compatibility first, then the PRs merged since the previous tag, grouped by .github/release.yml
-        run: gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --notes-file qsl-compatibility.md --generate-notes --verify-tag --prerelease=${{ needs.check.outputs.final != 'true' }} "georama-${GITHUB_REF_NAME}.spdx.json"
+        # notes: the Flytower compatibility first, then the PRs merged since the previous tag, grouped by .github/release.yml
+        run: gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --notes-file flytower-compatibility.md --generate-notes --verify-tag --prerelease=${{ needs.check.outputs.final != 'true' }} "georama-${GITHUB_REF_NAME}.spdx.json"

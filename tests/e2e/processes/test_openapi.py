@@ -1,7 +1,7 @@
 import pytest
 from drf_spectacular.validation import validate_schema
+from flytower.interface.job.process.description import ProcessDescriptions
 from guardian.shortcuts import assign_perm
-from qgis_server_light.interface.job.process.description import ProcessDescriptions
 
 from georama.processes.models import Process
 

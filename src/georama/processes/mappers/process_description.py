@@ -2,7 +2,7 @@ from collections.abc import Callable
 
 from django.urls import reverse
 from django.utils.translation import gettext
-from qgis_server_light.interface.job.process import description as qsl
+from flytower.interface.job.process import description as flytower
 
 from georama.processes.apps import central_app_label
 from georama.processes.interface.ogc_api.processes.part1.v_100.main import (
@@ -21,7 +21,7 @@ from georama.processes.models.process_input import ProcessInput
 
 
 class ProcessDescriptionMapper(LayerInputMapper):
-    """Maps a published process and the QSL description of its algorithm to the process
+    """Maps a published process and the Flytower description of its algorithm to the process
     description Georama shows its clients. A layer input gets the process inputs which fit
     its marker as `oneOf`. A link carries the absolute URL, the client follows it as is.
     """
@@ -79,7 +79,9 @@ class ProcessDescriptionMapper(LayerInputMapper):
             },
         )
 
-    def map_input_description(self, input_description: qsl.InputDescription) -> InputDescription:
+    def map_input_description(
+        self, input_description: flytower.InputDescription
+    ) -> InputDescription:
         return InputDescription(
             title=input_description.title,
             description=input_description.description,
@@ -89,21 +91,21 @@ class ProcessDescriptionMapper(LayerInputMapper):
         )
 
     def map_output_description(
-        self, output_description: qsl.OutputDescription
+        self, output_description: flytower.OutputDescription
     ) -> OutputDescription:
         return OutputDescription(
             title=output_description.title,
             schema=self.map_schema(output_description.schema),
         )
 
-    def map_schema(self, schema: qsl.Schema) -> Schema:
-        if schema.x_qsl_layer is not None:
-            # the layer format is QSL's knowledge, the client chooses among process inputs
+    def map_schema(self, schema: flytower.Schema) -> Schema:
+        if schema.x_flytower_layer is not None:
+            # the layer format is Flytower's knowledge, the client chooses among process inputs
             return Schema(
                 type=schema.type,
                 title=schema.title,
                 default=schema.default,
-                one_of=self.map_layer_marker(schema.x_qsl_layer),
+                one_of=self.map_layer_marker(schema.x_flytower_layer),
             )
         return Schema(
             type=schema.type,

@@ -12,10 +12,10 @@ for po in src/georama/locale/*/LC_MESSAGES/django.po; do
   msgfmt --check-format -o "${po%.po}.mo" "$po"
 done
 
-# installs mounted qsl sources editable over the locked version
-if [ -n "${DEV_QSL_SOURCES:-}" ]; then
+# installs mounted flytower sources editable over the locked version
+if [ -n "${DEV_FLYTOWER_SOURCES:-}" ]; then
   # uv pip ignores UV_PROJECT_ENVIRONMENT and would pick up a host .venv mounted in /app
-  uv pip install --python "${UV_PROJECT_ENVIRONMENT}" -e "${DEV_QSL_SOURCES}[dispatcher]"
+  uv pip install --python "${UV_PROJECT_ENVIRONMENT}" -e "${DEV_FLYTOWER_SOURCES}[dispatcher]"
 fi
 
 # this just starts the container without a service in it

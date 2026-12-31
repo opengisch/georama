@@ -6,7 +6,7 @@ from base64 import urlsafe_b64encode
 import factory
 from django.conf import settings
 from faker import Faker
-from qgis_server_light.interface.common import Style
+from flytower.interface.common import Style
 from xsdata.formats.dataclass.serializers import DictEncoder
 
 from georama.core.factories import OrganisationFactory

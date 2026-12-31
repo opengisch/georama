@@ -1,8 +1,8 @@
-"""Writes the QGIS-Server-Light block in front of the generated notes of a georama release.
+"""Writes the Flytower block in front of the generated notes of a georama release.
 
-It answers "which QSL do I run with this georama": the pinned QSL release, its images and every QSL
-release skipped since the previous georama release, so whoever upgrades over several QSL releases
-finds each of their notes on the way.
+It answers "which Flytower do I run with this georama": the pinned Flytower release, its images and
+every Flytower release skipped since the previous georama release, so whoever upgrades over several
+Flytower releases finds each of their notes on the way.
 
 Standard library, `git` and `gh` only, the workflow runs it with the python of the runner.
 """
@@ -13,7 +13,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from qsl_pin import QslPin, QslPinError, QslPinSpots, QslRelease
+from flytower_pin import FlytowerPin, FlytowerPinError, FlytowerPinSpots, FlytowerRelease
 
 
 class GeoramaReleases:
@@ -31,20 +31,22 @@ class GeoramaReleases:
         return described.stdout.strip()
 
     @staticmethod
-    def qsl_pin_at(tag: str) -> QslPin | None:
+    def flytower_pin_at(tag: str) -> FlytowerPin | None:
         pyproject = subprocess.run(
             ["git", "show", f"{tag}:pyproject.toml"], capture_output=True, text=True, check=True
         ).stdout
-        # releases before the QSL release pin carry no pin we could compare with
+        # releases before the Flytower release pin carry no pin we could compare with
         try:
-            pin = QslPin.from_package_ref(QslPinSpots.package_ref_from_pyproject(pyproject))
-        except QslPinError:
+            pin = FlytowerPin.from_package_ref(
+                FlytowerPinSpots.package_ref_from_pyproject(pyproject)
+            )
+        except FlytowerPinError:
             return None
-        return pin if isinstance(pin, QslRelease) else None
+        return pin if isinstance(pin, FlytowerRelease) else None
 
 
-class QslReleases:
-    REPOSITORY = "opengisch/qgis-server-light"
+class FlytowerReleases:
+    REPOSITORY = "opengisch/flytower"
     URL = f"https://github.com/{REPOSITORY}/releases/tag"
 
     @classmethod
@@ -88,32 +90,36 @@ class QslReleases:
         return f"[{tag}]({cls.URL}/{tag})"
 
 
-class QslReleaseNote:
-    def __init__(self, pin: QslPin, previous_tag: str | None, previous_pin: QslPin | None):
+class FlytowerReleaseNote:
+    def __init__(
+        self, pin: FlytowerPin, previous_tag: str | None, previous_pin: FlytowerPin | None
+    ):
         self.pin = pin
         self.previous_tag = previous_tag
         self.previous_pin = previous_pin
 
     @property
-    def qsl_changed(self) -> bool:
+    def flytower_changed(self) -> bool:
         return self.previous_pin is not None and self.previous_pin.version != self.pin.version
 
-    def render(self, qsl_tags: list[str]) -> str:
+    def render(self, flytower_tags: list[str]) -> str:
         lines = [
-            "## QGIS-Server-Light",
+            "## Flytower",
             "",
-            f"Runs with QSL {QslReleases.link(self.pin.version)}:",
+            f"Runs with Flytower {FlytowerReleases.link(self.pin.version)}:",
             f"- `{self.pin.image('worker')}`",
             f"- `{self.pin.image('exporter')}`",
             "",
         ]
         skipped = []
-        if self.qsl_changed:
-            skipped = QslReleases.between(qsl_tags, self.previous_pin.version, self.pin.version)
+        if self.flytower_changed:
+            skipped = FlytowerReleases.between(
+                flytower_tags, self.previous_pin.version, self.pin.version
+            )
         if skipped:
-            links = ", ".join(QslReleases.link(tag) for tag in skipped)
-            since = f"since georama {self.previous_tag} (QSL {self.previous_pin.version})"
-            lines += [f"QSL changed {since}: {links}.", ""]
+            links = ", ".join(FlytowerReleases.link(tag) for tag in skipped)
+            since = f"since georama {self.previous_tag} (Flytower {self.previous_pin.version})"
+            lines += [f"Flytower changed {since}: {links}.", ""]
         return "\n".join(lines)
 
 
@@ -123,16 +129,16 @@ def main() -> int:
     parser.add_argument("--output", type=Path, required=True, help="the markdown file to write")
     arguments = parser.parse_args()
     try:
-        pin = QslPinSpots.read_pin(Path.cwd(), require_release=True)
-    except QslPinError as error:
+        pin = FlytowerPinSpots.read_pin(Path.cwd(), require_release=True)
+    except FlytowerPinError as error:
         print(f"::error::{error}")
         return 1
     previous_tag = GeoramaReleases.previous_tag(arguments.tag)
-    previous_pin = GeoramaReleases.qsl_pin_at(previous_tag) if previous_tag else None
-    note = QslReleaseNote(pin, previous_tag, previous_pin)
-    # only ask GitHub for the QSL releases when there is a range to list
-    qsl_tags = QslReleases.tags() if note.qsl_changed else []
-    arguments.output.write_text(note.render(qsl_tags))
+    previous_pin = GeoramaReleases.flytower_pin_at(previous_tag) if previous_tag else None
+    note = FlytowerReleaseNote(pin, previous_tag, previous_pin)
+    # only ask GitHub for the Flytower releases when there is a range to list
+    flytower_tags = FlytowerReleases.tags() if note.flytower_changed else []
+    arguments.output.write_text(note.render(flytower_tags))
     print(arguments.output.read_text())
     return 0
 

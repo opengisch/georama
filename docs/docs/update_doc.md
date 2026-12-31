@@ -34,7 +34,7 @@ uv run --frozen --only-group docs zensical build -f docs/zensical.toml
 ```
 
 `--only-group docs` installs Zensical alone, without Georama and its dependencies (GDAL,
-QGIS-Server-Light…), which are only available in the Docker image. `--frozen` uses the version
+Flytower…), which are only available in the Docker image. `--frozen` uses the version
 pinned in `uv.lock`. `-f` points Zensical to its configuration file.
 
 !!! tip "Port already in use"

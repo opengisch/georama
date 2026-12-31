@@ -4,10 +4,10 @@ from django.db import models
 from django.urls import reverse
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
+from flytower.interface.job.common.input import JobLayer
+from flytower.interface.job.process.description import LayerKind, LayerMarker
 from guardian.managers import GroupObjectPermissionManager, UserObjectPermissionManager
 from guardian.models import GroupObjectPermissionBase, UserObjectPermissionBase
-from qgis_server_light.interface.job.common.input import QslJobLayer
-from qgis_server_light.interface.job.process.description import QslLayerKind, QslLayerMarker
 
 from georama.core.common.managers import OrganisationalManager
 from georama.integration.models import Datasource
@@ -32,8 +32,8 @@ class ProcessInput(models.Model):
     }
 
     DATASOURCE_TYPE_BY_LAYER_KIND = {
-        QslLayerKind.VECTOR: "vector",
-        QslLayerKind.RASTER: "raster",
+        LayerKind.VECTOR: "vector",
+        LayerKind.RASTER: "raster",
     }
 
     class Meta:
@@ -87,19 +87,19 @@ class ProcessInput(models.Model):
 
     @property
     def description(self) -> str:
-        if self.datasource.type == self.DATASOURCE_TYPE_BY_LAYER_KIND[QslLayerKind.VECTOR]:
+        if self.datasource.type == self.DATASOURCE_TYPE_BY_LAYER_KIND[LayerKind.VECTOR]:
             return gettext("Vector layer, %s") % self.datasource.vector.geometry_type_simple
         return gettext("Raster layer")
 
-    def to_qsl_job_layer(self) -> QslJobLayer:
-        return self.datasource.to_qsl_job_layer(identifier=self.identifier, name=self.title)
+    def to_flytower_job_layer(self) -> JobLayer:
+        return self.datasource.to_flytower_job_layer(identifier=self.identifier, name=self.title)
 
-    def fits(self, marker: QslLayerMarker) -> bool:
+    def fits(self, marker: LayerMarker) -> bool:
         """Decides if the process input can be offered to a layer input. The kind of the
         datasource has to be accepted, a vector layer needs an accepted geometry type too.
 
         Args:
-            marker: The marker QSL sets on the schema of a layer input.
+            marker: The marker Flytower sets on the schema of a layer input.
 
         Returns:
             True if the process input can be used there.
@@ -109,7 +109,7 @@ class ProcessInput(models.Model):
         ]
         if self.datasource.type not in accepted_datasource_types:
             return False
-        if self.datasource.type == self.DATASOURCE_TYPE_BY_LAYER_KIND[QslLayerKind.VECTOR]:
+        if self.datasource.type == self.DATASOURCE_TYPE_BY_LAYER_KIND[LayerKind.VECTOR]:
             return self.datasource.vector.geometry_type_simple in marker.geometry_types
         return True
 

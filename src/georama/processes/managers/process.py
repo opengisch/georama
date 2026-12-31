@@ -2,12 +2,12 @@ from django.db import models
 
 from georama.core.common.managers import PublicOrProtectedManager
 from georama.core.common.querysets import OrganisationalQuerySet
-from georama.processes.adapter.qsl import process_descriptions_by_algorithm_id
+from georama.processes.adapter.flytower import process_descriptions_by_algorithm_id
 
 
 class ProcessQuerySet(OrganisationalQuerySet):
     async def adescribed(self) -> list:
-        """Evaluates the queryset and attaches the description QSL serves to each process,
+        """Evaluates the queryset and attaches the description Flytower serves to each process,
         with one read from redis for all of them.
 
         Returns:

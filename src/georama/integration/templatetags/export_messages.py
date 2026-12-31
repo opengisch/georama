@@ -1,6 +1,6 @@
 from django import template
 from django.utils.translation import gettext_lazy as _
-from qgis_server_light.interface.exporter.extract import ExportMessage
+from flytower.interface.exporter.extract import ExportMessage
 
 register = template.Library()
 

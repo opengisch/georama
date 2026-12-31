@@ -1,7 +1,7 @@
 {% load i18n %}
 {% if can_change %}
     {% blocktranslate asvar title trimmed %}
-        Generate preview image of this layer directly from the QSL
+        Generate preview image of this layer directly from Flytower
     {% endblocktranslate %}
     <button name="preview-generator-{{ item.id }}"
             hx-post="{% url view.url_name_generate_preview_image layer.id %}"

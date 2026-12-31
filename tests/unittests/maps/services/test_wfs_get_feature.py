@@ -2,9 +2,9 @@ import struct
 
 import numpy as np
 import pytest
-from qgis_server_light.interface.common import Crs
-from qgis_server_light.interface.job.common.output import JobResult
-from qgis_server_light.interface.job.feature.output import (
+from flytower.interface.common import Crs
+from flytower.interface.job.common.output import JobResult
+from flytower.interface.job.feature.output import (
     Feature,
     FeatureCollection,
     Geometry,

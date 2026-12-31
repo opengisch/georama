@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from qgis_server_light.interface.exporter.extract import (
+from flytower.interface.exporter.extract import (
     EditorWidget,
     Relation,
     RelationReference,

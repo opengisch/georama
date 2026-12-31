@@ -7,13 +7,13 @@ from typing import Literal
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import models
 from django.utils.translation import gettext_lazy as _
-from qgis_server_light.interface.common import BBox, Crs, Style
-from qgis_server_light.interface.exporter.extract import Custom as QslCustom
-from qgis_server_light.interface.exporter.extract import DataSource
-from qgis_server_light.interface.exporter.extract import Field as QSlField
-from qgis_server_light.interface.exporter.extract import Raster as QslRaster
-from qgis_server_light.interface.exporter.extract import Vector as QslVector
-from qgis_server_light.interface.job.common.input import QslJobLayer
+from flytower.interface.common import BBox, Crs, Style
+from flytower.interface.exporter.extract import Custom as FlytowerCustom
+from flytower.interface.exporter.extract import DataSource
+from flytower.interface.exporter.extract import Field as FlytowerField
+from flytower.interface.exporter.extract import Raster as FlytowerRaster
+from flytower.interface.exporter.extract import Vector as FlytowerVector
+from flytower.interface.job.common.input import JobLayer
 from xsdata.formats.dataclass.parsers import DictDecoder
 from xsdata.formats.dataclass.parsers.config import ParserConfig
 from xsdata.formats.dataclass.serializers import DictEncoder
@@ -121,13 +121,13 @@ class Datasource(models.Model):
         return ParserConfig(fail_on_unknown_attributes=False, fail_on_unknown_properties=False)
 
     @property
-    def source_to_qsl(self) -> DataSource:
+    def source_to_flytower(self) -> DataSource:
         # TODO: Implement an ENV Django app to manipulate datasources in a hookable way
         datasource = DictDecoder(config=self.get_parser_config).decode(self.source, DataSource)
         return datasource
 
     @property
-    def crs_to_qsl(self) -> Crs | None:
+    def crs_to_flytower(self) -> Crs | None:
         if not self.crs:
             # geometryless datasources have no CRS
             return None
@@ -148,7 +148,7 @@ class Datasource(models.Model):
 
     def get_default_style(self) -> Style:
         default_style_name = "default"
-        styles = self.styles_to_qsl
+        styles = self.styles_to_flytower
         for style in styles:
             if style.name == default_style_name:
                 return style
@@ -166,33 +166,33 @@ class Datasource(models.Model):
             logging.debug(f"No styles found for layer '{self.name}'")
 
     @property
-    def styles_to_qsl(self) -> list[Style]:
+    def styles_to_flytower(self) -> list[Style]:
         return DictDecoder(config=self.get_parser_config).decode(self.styles, list[Style])
 
-    def to_qsl_job_layer(
+    def to_flytower_job_layer(
         self,
         identifier: str | None = None,
         name: str | None = None,
         style_name: str | None = None,
-    ) -> QslJobLayer:
-        """Convert datasource to QSL job layer for rendering. Publishing layers (WMS layer,
+    ) -> JobLayer:
+        """Convert datasource to Flytower job layer for rendering. Publishing layers (WMS layer,
         process input) pass their own identifier and name, without them the datasource
         speaks for itself.
 
         Args:
-            identifier: The id QSL knows the layer by, the datasource id if not given.
+            identifier: The id Flytower knows the layer by, the datasource id if not given.
             name: The name of the layer, the datasource name if not given.
             style_name: The style to render with, the default style if not given.
 
         Returns:
-            The layer as QSL loads it.
+            The layer as Flytower loads it.
         """
-        source_definition = self.source_to_qsl.definition
+        source_definition = self.source_to_flytower.definition
         if style_name is not None:
             style = self.get_style_by_name(style_name)
         else:
             style = self.get_default_style()
-        return QslJobLayer(
+        return JobLayer(
             id=identifier if identifier is not None else str(self.id),
             name=name if name is not None else self.name,
             source=json.dumps(source_definition.to_qgis_decoded_uri),  # noqa: F821
@@ -229,30 +229,32 @@ class Datasource(models.Model):
                 return "fa fa-question"
 
     @staticmethod
-    async def set_common_values_from_qsl(
-        qsl_object: QslVector | QslRaster | QslCustom,
+    async def set_common_values_from_flytower(
+        flytower_object: FlytowerVector | FlytowerRaster | FlytowerCustom,
         db_objct: "Vector|Raster|Custom",
     ):
-        db_objct.name = qsl_object.title
-        db_objct.bbox = qsl_object.bbox.to_string() if qsl_object.bbox else None
-        db_objct.bbox_wgs84 = qsl_object.bbox_wgs84.to_string() if qsl_object.bbox_wgs84 else None
-        db_objct.styles = DictEncoder().encode(qsl_object.styles)
-        db_objct.source = DictEncoder().encode(qsl_object.source)
-        db_objct.driver = qsl_object.driver
-        db_objct.qgis_layer_id = qsl_object.id
-        db_objct.crs = DictEncoder().encode(qsl_object.crs) if qsl_object.crs else None
-        db_objct.is_spatial = qsl_object.is_spatial
-        db_objct.minimum_scale = qsl_object.minimum_scale
-        db_objct.maximum_scale = qsl_object.maximum_scale
+        db_objct.name = flytower_object.title
+        db_objct.bbox = flytower_object.bbox.to_string() if flytower_object.bbox else None
+        db_objct.bbox_wgs84 = (
+            flytower_object.bbox_wgs84.to_string() if flytower_object.bbox_wgs84 else None
+        )
+        db_objct.styles = DictEncoder().encode(flytower_object.styles)
+        db_objct.source = DictEncoder().encode(flytower_object.source)
+        db_objct.driver = flytower_object.driver
+        db_objct.qgis_layer_id = flytower_object.id
+        db_objct.crs = DictEncoder().encode(flytower_object.crs) if flytower_object.crs else None
+        db_objct.is_spatial = flytower_object.is_spatial
+        db_objct.minimum_scale = flytower_object.minimum_scale
+        db_objct.maximum_scale = flytower_object.maximum_scale
 
     @property
     def extent_in_axis_order(self) -> BBox:
         """The extent in the axis order of its crs, as WMS 1.3.0 expects it for BBOX and
-        BoundingBox (e.g. lat/lon for EPSG:4326). The stored extent is always x/y as QSL
+        BoundingBox (e.g. lat/lon for EPSG:4326). The stored extent is always x/y as Flytower
         delivers it.
         """
         extent = BBox.from_string(self.bbox)
-        if not self.crs_to_qsl.axis_inverted:
+        if not self.crs_to_flytower.axis_inverted:
             return extent
         return BBox(
             x_min=extent.y_min,
@@ -291,14 +293,14 @@ class Vector(Datasource):
     @property
     def primary_key_field_name(self) -> str | None:
         for vector_field in self.fields.all():
-            if vector_field.definition and vector_field.field_definition_qsl.is_primary_key:
+            if vector_field.definition and vector_field.field_definition_flytower.is_primary_key:
                 return vector_field.name
         return None
 
-    async def set_values_from_qsl(self, qsl_object: QslVector):
-        await self.set_common_values_from_qsl(qsl_object, self)
-        self.geometry_type_simple = qsl_object.geometry_type_simple
-        self.geometry_type_wkb = qsl_object.geometry_type_wkb
+    async def set_values_from_flytower(self, flytower_object: FlytowerVector):
+        await self.set_common_values_from_flytower(flytower_object, self)
+        self.geometry_type_simple = flytower_object.geometry_type_simple
+        self.geometry_type_wkb = flytower_object.geometry_type_wkb
 
 
 class VectorField(models.Model):
@@ -374,7 +376,7 @@ class VectorField(models.Model):
     )
     definition = models.JSONField(
         blank=True,
-        help_text=_("The JSON definition as defined by the QSL intreface dataclasses"),
+        help_text=_("The JSON definition as defined by the Flytower intreface dataclasses"),
         default=dict,
     )
 
@@ -384,26 +386,26 @@ class VectorField(models.Model):
         return f"{self.alias} ({self.name})"
 
     @property
-    def field_definition_qsl(self) -> QSlField:
+    def field_definition_flytower(self) -> FlytowerField:
         config = ParserConfig(fail_on_unknown_attributes=False, fail_on_unknown_properties=False)
-        return DictDecoder(config).decode(self.definition, QSlField)
+        return DictDecoder(config).decode(self.definition, FlytowerField)
 
-    def set_definition_from_qsl(self, field: QSlField):
+    def set_definition_from_flytower(self, field: FlytowerField):
         self.definition = DictEncoder().encode(field)
 
-    async def set_values_from_qsl(self, qsl_object: QSlField):
-        self.name = qsl_object.name
-        self.type = qsl_object.type
-        self.is_primary_key = qsl_object.is_primary_key
-        self.type_wfs = qsl_object.type_wfs
-        self.type_oapif = qsl_object.type_oapif
-        self.type_oapif_format = qsl_object.type_oapif_format
-        self.alias = qsl_object.alias
-        self.comment = qsl_object.comment
-        self.nullable = qsl_object.nullable
-        self.length = qsl_object.length
-        self.precision = qsl_object.precision
-        self.set_definition_from_qsl(qsl_object)
+    async def set_values_from_flytower(self, flytower_object: FlytowerField):
+        self.name = flytower_object.name
+        self.type = flytower_object.type
+        self.is_primary_key = flytower_object.is_primary_key
+        self.type_wfs = flytower_object.type_wfs
+        self.type_oapif = flytower_object.type_oapif
+        self.type_oapif_format = flytower_object.type_oapif_format
+        self.alias = flytower_object.alias
+        self.comment = flytower_object.comment
+        self.nullable = flytower_object.nullable
+        self.length = flytower_object.length
+        self.precision = flytower_object.precision
+        self.set_definition_from_flytower(flytower_object)
 
 
 class Raster(Datasource):
@@ -413,8 +415,8 @@ class Raster(Datasource):
 
     objects = OrganisationalManager()
 
-    async def set_values_from_qsl(self, qsl_object: QslRaster):
-        await self.set_common_values_from_qsl(qsl_object, self)
+    async def set_values_from_flytower(self, flytower_object: FlytowerRaster):
+        await self.set_common_values_from_flytower(flytower_object, self)
 
 
 class Custom(Datasource):
@@ -424,5 +426,5 @@ class Custom(Datasource):
 
     objects = OrganisationalManager()
 
-    async def set_values_from_qsl(self, qsl_object: QslCustom):
-        await self.set_common_values_from_qsl(qsl_object, self)
+    async def set_values_from_flytower(self, flytower_object: FlytowerCustom):
+        await self.set_common_values_from_flytower(flytower_object, self)

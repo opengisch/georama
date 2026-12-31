@@ -1,8 +1,8 @@
 import logging
 
-from qgis_server_light.interface.common import BBox
-from qgis_server_light.interface.job.common.input import OgcFilter110
-from qgis_server_light.interface.job.render.input import QslJobParameterRender
+from flytower.interface.common import BBox
+from flytower.interface.job.common.input import OgcFilter110
+from flytower.interface.job.render.input import JobParameterRender
 
 from georama.core.models import Organisation
 from georama.maps.interfaces.georama.requests import GetMapRequestParams
@@ -17,7 +17,7 @@ class WmsGetMap(WmsOperation):
     ):
         super().__init__(appname, url, user, model, organisation, perms)
 
-    def prepare_job_content(self, service_params: GetMapRequestParams) -> QslJobParameterRender:
+    def prepare_job_content(self, service_params: GetMapRequestParams) -> JobParameterRender:
         # we pass the requested layers to filter DB objects
         # (this includes permission checks and fails for
         # all request when only one layer is not permitted!)
@@ -30,7 +30,7 @@ class WmsGetMap(WmsOperation):
         else:
             dpi = None
 
-        job = QslJobParameterRender(
+        job = JobParameterRender(
             # we set the extent buffer to zero, this is used to
             # control rendering issues like
             # https://github.com/qgis/QGIS/issues/30251
@@ -49,25 +49,27 @@ class WmsGetMap(WmsOperation):
             strict=True,
         ):
             if requested_style_name == self.default_style_name:
-                qsl_job_layer = wms_layer.to_qsl_job_layer()
+                flytower_job_layer = wms_layer.to_flytower_job_layer()
             else:
                 try:
-                    qsl_job_layer = wms_layer.to_qsl_job_layer(style_name=requested_style_name)
+                    flytower_job_layer = wms_layer.to_flytower_job_layer(
+                        style_name=requested_style_name
+                    )
                 except LookupError:
                     raise ValueError(  # noqa: B904
                         f"Requested style {requested_style_name} is not"
                         f"defined for layer {wms_layer.datasource.name}"
                     )
 
-            logging.debug(f"Set style for layer to: {qsl_job_layer.style.name}")
+            logging.debug(f"Set style for layer to: {flytower_job_layer.style.name}")
             # TODO@maps: implement check for vector
             if wms_layer.datasource.type == "vector" and filter_definition:
                 # since we will use this in the on a plain
                 # list of layers, the largest extent buffer
                 # should be applied
-                qsl_job_layer.filter = OgcFilter110(definition=filter_definition)
-            job.layers.append(qsl_job_layer)
-        # WMS layers order are given in the order they should be drawn, but the QSL
+                flytower_job_layer.filter = OgcFilter110(definition=filter_definition)
+            job.layers.append(flytower_job_layer)
+        # WMS layers order are given in the order they should be drawn, but the Flytower
         # uses QgsMapSettings in which the drawing order is reversed
         job.layers.reverse()
         logging.debug(f"Job prepared successfully: {job}")

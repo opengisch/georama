@@ -1,6 +1,6 @@
 from django.template import loader
 from django.utils.safestring import mark_safe
-from qgis_server_light.interface.common import BBox
+from flytower.interface.common import BBox
 from rest_framework.renderers import HTMLFormRenderer
 
 from georama.core.common.serializers import PngPreviewField
