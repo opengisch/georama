@@ -17,7 +17,7 @@ Built for flexibility and integration, Georama streamlines the process of servin
 - **Seamless QGIS Project Import**
   Import and manage QGIS projects directly into your Django-based environment.
 
-- **WMS Publishing with [qgis-server-light](https://github.com/opengisch/qgis-server-light)**
+- **WMS Publishing with [flytower](https://github.com/opengisch/flytower)**
   Serve your layers as OGC-compliant **WMS 1.3.0** services using a lightweight QGIS server.
 
 - **WFS 3 Publishing via `pygeoapi`**
