@@ -2,8 +2,8 @@ services:
   georama:
     init: true
     environment: &georama-environment
-      - "GEORAMA_QSL_EXPORTER_URL=http://qsl-exporter:5000/export"
-      - "QSL_REDIS_URL=redis://qsl-redis:6379"
+      - "GEORAMA_FLYTOWER_EXPORTER_URL=http://flytower-exporter:5000/export"
+      - "FLYTOWER_REDIS_URL=redis://flytower-redis:6379"
       - "GEORAMA_WEBGISURL=https://localhost:9309"
       - "GEORAMA_OIDC_SERVER_URL=http://keycloak:7080/realms/ninjas/.well-known/openid-configuration"
       - "GEORAMA_OIDC_CLIENT_ID=georama-oidc"
@@ -62,7 +62,7 @@ services:
     depends_on:
       georama-db:
         condition: service_healthy
-      qsl-redis:
+      flytower-redis:
         condition: service_healthy
       keycloak:
         condition: service_healthy
@@ -106,7 +106,7 @@ services:
       interval: 0.1s
       timeout: 1s
       retries: 50
-  qsl-redis:
+  flytower-redis:
     platform: "${PLATFORM:-linux/amd64}"
     image: redis:8.12.2-alpine
     healthcheck:
@@ -114,59 +114,59 @@ services:
       interval: 1s
       timeout: 0.5s
       retries: 50
-  qsl-worker:
+  flytower-worker:
     platform: "${PLATFORM:-linux/amd64}"
     restart: unless-stopped
-    image: opengisch/qgis-server-light:26.7-worker
+    image: opengisch/flytower:1-worker
     environment:
-      - "QSL_REDIS_URL=redis://qsl-redis:6379"
-      - "QSL_SVG_PATH=/io/svg"
-      - "QSL_DATA_ROOT=/io/data"
-      - "QSL_LOG_LEVEL=${QSL_WORKER_LOG_LEVEL:-info}"
+      - "FLYTOWER_REDIS_URL=redis://flytower-redis:6379"
+      - "FLYTOWER_SVG_PATH=/io/svg"
+      - "FLYTOWER_DATA_ROOT=/io/data"
+      - "FLYTOWER_LOG_LEVEL=${FLYTOWER_WORKER_LOG_LEVEL:-info}"
       - "PGSERVICEFILE=/io/pg_service.conf"
     volumes:
       - "${LOCAL_PROJECTS:-./tests/resources/projects}:/io/data"
       - "${PG_SERVICE_CONF:-./docker/pg_service.conf}:/io/pg_service.conf"
     deploy:
-      replicas: "${QSL_WORKER_REPLICAS:-4}"
+      replicas: "${FLYTOWER_WORKER_REPLICAS:-4}"
     depends_on:
-      qsl-redis:
+      flytower-redis:
         condition: service_healthy
-  qsl-process-worker:
+  flytower-process-worker:
     platform: "${PLATFORM:-linux/amd64}"
     restart: unless-stopped
-    image: opengisch/qgis-server-light:26.7-worker
+    image: opengisch/flytower:1-worker
     environment:
-      - "QSL_REDIS_URL=redis://qsl-redis:6379"
-      - "QSL_SVG_PATH=/io/svg"
-      - "QSL_DATA_ROOT=/io/data"
-      - "QSL_LOG_LEVEL=${QSL_PROCESS_WORKER_LOG_LEVEL:-info}"
-      - "QSL_ENGINE=state"
-      - "QSL_RUNNER_PLUGINS=qgis_server_light.worker.runner.process.ProcessRunner"
-      - "QSL_PROCESS_ALLOWLIST=${QSL_PROCESS_ALLOWLIST:-native:buffer,native:centroids}"
-      - "QSL_PROCESS_INTERNAL_ALLOWLIST=${QSL_PROCESS_INTERNAL_ALLOWLIST:-}"
-      - "QSL_PROCESS_OUTPUT_DIR=/io/process_output"
-      - "QSL_ONCE=${QSL_PROCESS_WORKER_ONCE-1}"
-      - "QSL_PROCESS_TIMEOUT=${QSL_PROCESS_TIMEOUT:-3600}"
-      - "QSL_PROCESS_MAX_OUTPUT_SIZE=${QSL_PROCESS_MAX_OUTPUT_SIZE:-1024}"
-      - "QSL_PROCESS_MAX_FEATURES=${QSL_PROCESS_MAX_FEATURES:-1000000}"
+      - "FLYTOWER_REDIS_URL=redis://flytower-redis:6379"
+      - "FLYTOWER_SVG_PATH=/io/svg"
+      - "FLYTOWER_DATA_ROOT=/io/data"
+      - "FLYTOWER_LOG_LEVEL=${FLYTOWER_PROCESS_WORKER_LOG_LEVEL:-info}"
+      - "FLYTOWER_ENGINE=state"
+      - "FLYTOWER_RUNNER_PLUGINS=flytower.worker.runner.process.ProcessRunner"
+      - "FLYTOWER_PROCESS_ALLOWLIST=${FLYTOWER_PROCESS_ALLOWLIST:-native:buffer,native:centroids}"
+      - "FLYTOWER_PROCESS_INTERNAL_ALLOWLIST=${FLYTOWER_PROCESS_INTERNAL_ALLOWLIST:-}"
+      - "FLYTOWER_PROCESS_OUTPUT_DIR=/io/process_output"
+      - "FLYTOWER_ONCE=${FLYTOWER_PROCESS_WORKER_ONCE-1}"
+      - "FLYTOWER_PROCESS_TIMEOUT=${FLYTOWER_PROCESS_TIMEOUT:-3600}"
+      - "FLYTOWER_PROCESS_MAX_OUTPUT_SIZE=${FLYTOWER_PROCESS_MAX_OUTPUT_SIZE:-1024}"
+      - "FLYTOWER_PROCESS_MAX_FEATURES=${FLYTOWER_PROCESS_MAX_FEATURES:-1000000}"
       - "PGSERVICEFILE=/io/pg_service.conf"
     volumes:
       - "${LOCAL_PROJECTS:-./tests/resources/projects}:/io/data"
       - "${PG_SERVICE_CONF:-./docker/pg_service.conf}:/io/pg_service.conf"
       - "process-output:/io/process_output"
     deploy:
-      replicas: "${QSL_PROCESS_WORKER_REPLICAS:-1}"
+      replicas: "${FLYTOWER_PROCESS_WORKER_REPLICAS:-1}"
     depends_on:
-      qsl-redis:
+      flytower-redis:
         condition: service_healthy
-  qsl-exporter:
+  flytower-exporter:
     platform: "${PLATFORM:-linux/amd64}"
     restart: unless-stopped
-    image: opengisch/qgis-server-light:26.7-exporter
+    image: opengisch/flytower:1-exporter
     environment:
-      - "QSL_DATA_ROOT=/io/data"
-      - "QSL_EXPORTER_LOG_LEVEL=${QSL_EXPORTER_LOG_LEVEL:-info}"
+      - "FLYTOWER_DATA_ROOT=/io/data"
+      - "FLYTOWER_EXPORTER_LOG_LEVEL=${FLYTOWER_EXPORTER_LOG_LEVEL:-info}"
       - "PGSERVICEFILE=/io/pg_service.conf"
     ports:
       - "127.0.0.1:5000:5000"

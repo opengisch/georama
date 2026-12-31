@@ -1,0 +1,113 @@
+services:
+  georama:
+    environment:
+      # prevent `uv run` from re-syncing the venv against uv.lock,
+      # which would replace the editable flytower install from the entrypoint
+      - "UV_NO_SYNC=1"
+      - "DEV_FLYTOWER_SOURCES=/flytower"
+    volumes:
+      - type: bind
+        source: "${LOCAL_FLYTOWER_SOURCES:?set LOCAL_FLYTOWER_SOURCES to your local flytower checkout}"
+        target: "/flytower"
+        read_only: true
+        bind:
+          create_host_path: false
+    # healthy as soon as the entrypoint swapped the locked flytower for the mounted sources,
+    # until then the venv holds the locked version or none at all (mid install)
+    # it does not depend on the started service, so it works with DEV_AUTOSTART=0 too
+    healthcheck:
+      test: >-
+        $$UV_PROJECT_ENVIRONMENT/bin/python -c
+        "import flytower; assert flytower.__file__.startswith('$$DEV_FLYTOWER_SOURCES/')"
+      interval: 1s
+      timeout: 5s
+      retries: 120
+  georama-housekeeping:
+    # shares the venv of georama, whose editable flytower install points to /flytower, without
+    # DEV_FLYTOWER_SOURCES so the entrypoint does not install it a second time at once
+    volumes:
+      - type: bind
+        source: "${LOCAL_FLYTOWER_SOURCES:?set LOCAL_FLYTOWER_SOURCES to your local flytower checkout}"
+        target: "/flytower"
+        read_only: true
+        bind:
+          create_host_path: false
+  flytower-worker:
+    image: local/flytower-worker:dev
+    environment:
+      - "FLYTOWER_LOG_LEVEL=${FLYTOWER_WORKER_LOG_LEVEL:-debug}"
+      - "DEV_AUTOSTART=${FLYTOWER_WORKER_DEV_AUTOSTART:-1}"
+    deploy:
+      replicas: 1
+    build:
+      context: "${LOCAL_FLYTOWER_SOURCES}"
+      target: dev
+      args:
+        UID: "${UID:-1000}"
+        GID: "${GID:-1000}"
+    develop:
+      watch:
+        - action: rebuild
+          path: "${LOCAL_FLYTOWER_SOURCES}/Dockerfile"
+        # scripts are baked into the dev image
+        - action: rebuild
+          path: "${LOCAL_FLYTOWER_SOURCES}/docker/dev.debug.entrypoint.sh"
+        - action: rebuild
+          path: "${LOCAL_FLYTOWER_SOURCES}/docker/dev.start.worker.sh"
+    volumes:
+      - "${LOCAL_FLYTOWER_SOURCES}:/app:cached"
+      - "flytower-venv:/home/appuser/.venv"
+  flytower-process-worker:
+    image: local/flytower-worker:dev
+    environment:
+      - "FLYTOWER_LOG_LEVEL=${FLYTOWER_PROCESS_WORKER_LOG_LEVEL:-debug}"
+      - "DEV_AUTOSTART=${FLYTOWER_PROCESS_WORKER_DEV_AUTOSTART:-1}"
+    deploy:
+      replicas: 1
+    build:
+      context: "${LOCAL_FLYTOWER_SOURCES}"
+      target: dev
+      args:
+        UID: "${UID:-1000}"
+        GID: "${GID:-1000}"
+    develop:
+      watch:
+        - action: rebuild
+          path: "${LOCAL_FLYTOWER_SOURCES}/Dockerfile"
+        # scripts are baked into the dev image
+        - action: rebuild
+          path: "${LOCAL_FLYTOWER_SOURCES}/docker/dev.debug.entrypoint.sh"
+        - action: rebuild
+          path: "${LOCAL_FLYTOWER_SOURCES}/docker/dev.start.worker.sh"
+    volumes:
+      - "${LOCAL_FLYTOWER_SOURCES}:/app:cached"
+      - "flytower-venv:/home/appuser/.venv"
+  flytower-exporter:
+    image: local/flytower-exporter:dev
+    environment:
+      - "FLYTOWER_LOG_LEVEL=${FLYTOWER_EXPORTER_LOG_LEVEL:-debug}"
+      - "DEV_AUTOSTART=${FLYTOWER_EXPORTER_DEV_AUTOSTART:-1}"
+    build:
+      context: "${LOCAL_FLYTOWER_SOURCES}"
+      target: dev
+      args:
+        UID: "${UID:-1000}"
+        GID: "${GID:-1000}"
+    develop:
+      watch:
+        - action: rebuild
+          path: "${LOCAL_FLYTOWER_SOURCES}/Dockerfile"
+        # scripts are baked into the dev image
+        - action: rebuild
+          path: "${LOCAL_FLYTOWER_SOURCES}/docker/dev.debug.entrypoint.sh"
+        - action: rebuild
+          path: "${LOCAL_FLYTOWER_SOURCES}/docker/dev.start.exporter_api.sh"
+    volumes:
+      - "${LOCAL_FLYTOWER_SOURCES}:/app:cached"
+      - "flytower-venv:/home/appuser/.venv"
+    command:
+      # standard command in the dev image is the worker start
+      # so we overwrite that by the exporterapi start
+      - "/usr/local/bin/dev.start.exporter_api.sh"
+volumes:
+  flytower-venv:

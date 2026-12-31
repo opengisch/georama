@@ -30,7 +30,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.11.19 /uv /uvx /bin/
 
 # build-base and python3-dev: rasterio has no musl wheel and is compiled
 # against the GDAL of the image
-# git: qgis-server-light is a git dependency
+# git: flytower is a git dependency
 # gettext: compiles the translation catalogs
 RUN apk add --no-cache \
       build-base \

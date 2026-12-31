@@ -721,6 +721,17 @@ wheels = [
 ]
 
 [[package]]
+name = "flytower"
+version = "0.0.0"
+source = { git = "https://github.com/opengisch/flytower.git?rev=v1#e4f66d4426618b9700016f867b69ed7d284a9900" }
+
+[package.optional-dependencies]
+dispatcher = [
+    { name = "redis" },
+    { name = "xsdata" },
+]
+
+[[package]]
 name = "gdal"
 version = "3.13.3"
 source = { registry = "https://pypi.org/simple" }
@@ -758,12 +769,12 @@ dependencies = [
     { name = "djangorestframework" },
     { name = "drf-redesign" },
     { name = "drf-spectacular", extra = ["sidecar"] },
+    { name = "flytower", extra = ["dispatcher"] },
     { name = "geoalchemy2" },
     { name = "httpx" },
     { name = "psycopg", extra = ["binary"] },
     { name = "psycopg2-binary" },
     { name = "pygeoapi" },
-    { name = "qgis-server-light", extra = ["dispatcher"] },
     { name = "servestatic", extra = ["brotli"] },
     { name = "sqlalchemy" },
     { name = "xsdata" },
@@ -819,12 +830,12 @@ requires-dist = [
     { name = "djangorestframework", specifier = ">=3.17.1" },
     { name = "drf-redesign", specifier = ">=0.6.0" },
     { name = "drf-spectacular", extras = ["sidecar"], specifier = ">=0.29.0" },
+    { name = "flytower", extras = ["dispatcher"], git = "https://github.com/opengisch/flytower.git?rev=v1" },
     { name = "geoalchemy2", specifier = ">=0.20.0" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.4" },
     { name = "psycopg2-binary", specifier = ">=2.9.12" },
     { name = "pygeoapi", specifier = "==0.21.0" },
-    { name = "qgis-server-light", extras = ["dispatcher"], git = "https://github.com/opengisch/qgis-server-light.git?rev=v26.7" },
     { name = "servestatic", extras = ["brotli"], specifier = ">=4.3.4" },
     { name = "sqlalchemy", specifier = ">=2.0.51" },
     { name = "xsdata", specifier = ">=26.2" },
@@ -1691,17 +1702,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/da/92/1446574745d74df0c92e6aa4a7b0b3130706a4142b2d1a5869f2eaa423c6/pyyaml-6.0.3-cp314-cp314t-musllinux_1_2_x86_64.whl", hash = "sha256:16249ee61e95f858e83976573de0f5b2893b3677ba71c9dd36b9cf8be9ac6d65", size = 829923, upload-time = "2025-09-25T21:32:54.537Z" },
     { url = "https://files.pythonhosted.org/packages/f0/7a/1c7270340330e575b92f397352af856a8c06f230aa3e76f86b39d01b416a/pyyaml-6.0.3-cp314-cp314t-win_amd64.whl", hash = "sha256:4ad1906908f2f5ae4e5a8ddfce73c320c2a1429ec52eafd27138b7f1cbe341c9", size = 174062, upload-time = "2025-09-25T21:32:55.767Z" },
     { url = "https://files.pythonhosted.org/packages/f1/12/de94a39c2ef588c7e6455cfbe7343d3b2dc9d6b6b2f40c4c6565744c873d/pyyaml-6.0.3-cp314-cp314t-win_arm64.whl", hash = "sha256:ebc55a14a21cb14062aa4162f906cd962b28e2e9ea38f9b4391244cd8de4ae0b", size = 149341, upload-time = "2025-09-25T21:32:56.828Z" },
-]
-
-[[package]]
-name = "qgis-server-light"
-version = "0.0.0"
-source = { git = "https://github.com/opengisch/qgis-server-light.git?rev=v26.7#7d541c09eae6e7b0edc5ed173fe5b7a65154e8ab" }
-
-[package.optional-dependencies]
-dispatcher = [
-    { name = "redis" },
-    { name = "xsdata" },
 ]
 
 [[package]]

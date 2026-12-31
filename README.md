@@ -55,7 +55,7 @@ designed to scale with you.
 - **QGIS-native workflow:** import and manage QGIS projects directly, keeping your
   existing data and styling intact
 - **WMS publishing:** serve your layers as OGC-compliant WMS 1.3.0 services
-  via [qgis-server-light](https://github.com/opengisch/qgis-server-light)
+  via [flytower](https://github.com/opengisch/flytower)
 - **OGC API Features (WFS 3):** share vector data using modern open standards, powered
   by [pygeoapi](https://github.com/geopython/pygeoapi)
 - **Metadata management:** maintain flexible, extensible metadata for your layers and
@@ -76,7 +76,7 @@ it connects four components:
 - [**QGIS**](https://qgis.org/) as the data integration and styling engine
 - [**Django**](https://www.djangoproject.com/) as the application and permission layer
 - [**pygeoapi**](https://github.com/geopython/pygeoapi) and [
-  **qgis-server-light**](https://github.com/opengisch/qgis-server-light) as the
+  **flytower**](https://github.com/opengisch/flytower) as the
   standards-based service backends
 - [**GeoGirafe**](https://gitlab.com/geogirafe/gg-viewer) as the frontend WebGIS
 
