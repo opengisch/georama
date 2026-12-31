@@ -1,4 +1,4 @@
-name: QSLVersionGuard
+name: FlytowerVersionGuard
 on:
   push:
     branches:
@@ -12,20 +12,20 @@ on:
   workflow_call:
     inputs:
       require-release:
-        description: fail when the pin is a QSL PR and not a release
+        description: fail when the pin is a Flytower PR and not a release
         default: false
         type: boolean
 jobs:
-  qsl-version:
-    name: Test the three QSL pin spots agree
+  flytower-version:
+    name: Test the three Flytower pin spots agree
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Compare package and image pins
-        # package and images have to come from one QSL release or one QSL PR, the interface is the contract on the queue
-        # on main a QSL PR pin slipped past qsl-release-gate.yaml, e.g. by a bypass, so it fails there too
-        run: python3 .github/scripts/qsl_pin.py ${{ (inputs.require-release || github.ref == 'refs/heads/main') && '--require-release' || '' }}
+        # package and images have to come from one Flytower release or one Flytower PR, the interface is the contract on the queue
+        # on main a Flytower PR pin slipped past flytower-release-gate.yaml, e.g. by a bypass, so it fails there too
+        run: python3 .github/scripts/flytower_pin.py ${{ (inputs.require-release || github.ref == 'refs/heads/main') && '--require-release' || '' }}
   # its own job so a stale lock shows up as its own failed check and not midst the pin check
   uv-lock:
     name: Test uv.lock matches pyproject.toml

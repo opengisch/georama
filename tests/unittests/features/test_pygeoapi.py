@@ -6,11 +6,7 @@ import psycopg2
 import pygeoapi.api as core_api
 import pytest
 from django.test import RequestFactory
-from osgeo import ogr
-from psycopg2.extensions import make_dsn, parse_dsn
-from pygeoapi import l10n
-from pygeoapi.provider import sql
-from qgis_server_light.interface.exporter.extract import (
+from flytower.interface.exporter.extract import (
     Crs,
     DataSource,
     EditorWidget,
@@ -22,7 +18,11 @@ from qgis_server_light.interface.exporter.extract import (
     ValueMap,
     ValueMapEntry,
 )
-from qgis_server_light.interface.exporter.extract import Field as QslField
+from flytower.interface.exporter.extract import Field as FlytowerField
+from osgeo import ogr
+from psycopg2.extensions import make_dsn, parse_dsn
+from pygeoapi import l10n
+from pygeoapi.provider import sql
 
 from georama.features.pygeoapi_providers.ogr import GeoramaOgcProvider
 from georama.features.pygeoapi_providers.sql import GeoramaSqlProvider
@@ -49,8 +49,8 @@ def postgres_source(**kwargs) -> PostgresSource:
 def feature_layer(source: PostgresSource) -> SimpleNamespace:
     return SimpleNamespace(
         datasource=SimpleNamespace(
-            source_to_qsl=DataSource(postgres=source),
-            crs_to_qsl=Crs(
+            source_to_flytower=DataSource(postgres=source),
+            crs_to_flytower=Crs(
                 auth_id="EPSG:2056", ogc_uri="http://www.opengis.net/def/crs/EPSG/0/2056"
             ),
             geometry_type_wkb="Point",
@@ -262,7 +262,7 @@ class TestDatasetFieldConstraintsValueLists:
 
 
 class TestDatasetFieldConstraintsSchema:
-    """The schema of a single field, built from the field as it was exported by QSL. The
+    """The schema of a single field, built from the field as it was exported by Flytower. The
     layer is `parcels_1a2b`, the owners layer `owners_3c4d` is published on the mount.
     """
 
@@ -295,16 +295,18 @@ class TestDatasetFieldConstraintsSchema:
     )
     def test_primary_key(self, reference_resolver, is_generated, expected):
         vector_field = VectorField(name="fid", type_oapif="integer", nullable=False)
-        vector_field.set_definition_from_qsl(
-            QslField(name="fid", type="integer", is_primary_key=True, is_generated=is_generated)
+        vector_field.set_definition_from_flytower(
+            FlytowerField(
+                name="fid", type="integer", is_primary_key=True, is_generated=is_generated
+            )
         )
         properties = SimpleNamespace(name="fid", datasource_field=vector_field)
         assert DatasetFieldConstraints.create_schema(properties, reference_resolver) == expected
 
     def test_value_map_field(self, reference_resolver):
         vector_field = VectorField(name="land_use", type_oapif="string", nullable=True)
-        vector_field.set_definition_from_qsl(
-            QslField(
+        vector_field.set_definition_from_flytower(
+            FlytowerField(
                 name="land_use",
                 type="text",
                 editor_widget=EditorWidget(
@@ -321,8 +323,8 @@ class TestDatasetFieldConstraintsSchema:
 
     def test_range_field(self, reference_resolver):
         vector_field = VectorField(name="height", type_oapif="number", nullable=True)
-        vector_field.set_definition_from_qsl(
-            QslField(
+        vector_field.set_definition_from_flytower(
+            FlytowerField(
                 name="height",
                 type="float8",
                 editor_widget=EditorWidget(range=Range(minimum=0.0, maximum=50.0)),
@@ -338,8 +340,8 @@ class TestDatasetFieldConstraintsSchema:
 
     def test_reference_field(self, reference_resolver):
         vector_field = VectorField(name="owner_id", type_oapif="integer", nullable=True)
-        vector_field.set_definition_from_qsl(
-            QslField(
+        vector_field.set_definition_from_flytower(
+            FlytowerField(
                 name="owner_id",
                 type="int4",
                 editor_widget=EditorWidget(
@@ -373,8 +375,8 @@ class TestFieldRepresentations:
     @pytest.fixture
     def features_properties(self):
         land_use = VectorField(name="land_use", type_oapif="string", nullable=True)
-        land_use.set_definition_from_qsl(
-            QslField(
+        land_use.set_definition_from_flytower(
+            FlytowerField(
                 name="land_use",
                 type="text",
                 editor_widget=EditorWidget(
@@ -389,7 +391,7 @@ class TestFieldRepresentations:
         )
         # no value map, no representation
         name = VectorField(name="name", type_oapif="string", nullable=True)
-        name.set_definition_from_qsl(QslField(name="name", type="text"))
+        name.set_definition_from_flytower(FlytowerField(name="name", type="text"))
         # exported before the definition existed
         area = VectorField(name="area", type_oapif="number", nullable=True)
         yield [

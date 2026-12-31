@@ -5,8 +5,8 @@ from datetime import timedelta
 
 import pytest
 from django.utils import timezone
-from qgis_server_light.interface.dispatcher.common import JobState, Status
-from qgis_server_light.interface.job.process.description import ProcessDescriptions
+from flytower.interface.dispatcher.common import JobState, Status
+from flytower.interface.job.process.description import ProcessDescriptions
 
 from georama.processes.models import Job
 

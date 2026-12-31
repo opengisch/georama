@@ -19,9 +19,9 @@ updates:
       # Python bindings come with the GDAL_IMAGE of the Dockerfile, the gdal
       # dependency group follows its tag: to be bumped manually.
       - dependency-name: "gdal"
-      # Must stay aligned with the opengisch/qgis-server-light images in compose.yml:
+      # Must stay aligned with the opengisch/flytower images in compose.yml:
       # to be bumped manually.
-      - dependency-name: "qgis-server-light"
+      - dependency-name: "flytower"
       # We cant move simply since even minor updates break current configs and api
       - dependency-name: "pygeoapi"
     groups:
@@ -67,7 +67,7 @@ updates:
           - "minor"
           - "patch"
 
-  # compose.yml, compose.dev.yml, compose.dev_with_qsl.yml (service images)
+  # compose.yml, compose.dev.yml, compose.dev_with_flytower.yml (service images)
   - package-ecosystem: "docker-compose"
     directory: "/"
     schedule:
@@ -80,9 +80,9 @@ updates:
       default-days: 5
     ignore:
       - dependency-name: "local/*"
-      # Must stay aligned with the qgis_server_light version in pyproject.toml:
+      # Must stay aligned with the flytower version in pyproject.toml:
       # to be bumped manually.
-      - dependency-name: "opengisch/qgis-server-light"
+      - dependency-name: "opengisch/flytower"
       # A major upgrade requires a dump/restore of the database, which is not
       # tooled yet.
       - dependency-name: "postgres"

@@ -1,5 +1,5 @@
 import pytest
-from qgis_server_light.interface.exporter import extract
+from flytower.interface.exporter import extract
 from rest_framework import status
 from rest_framework.test import APIClient
 from xsdata.formats.dataclass.serializers import DictEncoder
@@ -104,7 +104,7 @@ class TestGeneratePreviewImage:
             SERVER_NAME=server_name,
         )
 
-        # QSL is the upstream which failed, nothing was created
+        # Flytower is the upstream which failed, nothing was created
         assert response.status_code == status.HTTP_502_BAD_GATEWAY
         assert response.json() == {"error": "The preview could not be generated."}
         rivers_wms_layer.refresh_from_db()
@@ -114,7 +114,7 @@ class TestGeneratePreviewImage:
 class TestPublishFromDatasource:
     @pytest.mark.django_db
     @pytest.mark.parametrize("is_identifiable", [True, False])
-    def test_queryable_matches_qsl_dataset(
+    def test_queryable_matches_flytower_dataset(
         self,
         organisation,
         organisation_admin_client,
@@ -209,7 +209,7 @@ class TestGeneratePreviewImageBulk:
             SERVER_NAME=server_name,
         )
 
-        # the request itself went through, the layer QSL failed on is listed as failed
+        # the request itself went through, the layer Flytower failed on is listed as failed
         assert response.status_code == status.HTTP_201_CREATED
         assert response.json() == {
             "results": [],

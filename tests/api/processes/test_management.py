@@ -2,7 +2,7 @@ from datetime import timedelta
 
 import pytest
 from django.utils import timezone
-from qgis_server_light.interface.job.process.description import (
+from flytower.interface.job.process.description import (
     ProcessDescription,
     ProcessDescriptions,
 )
@@ -135,7 +135,7 @@ class TestManageJob:
             expires=now + timedelta(days=1),
             process=buffer_process,
             job_parameters={"inputs": {"DISTANCE": 10.0}, "outputs": {}},
-            qsl_job_parameters={"process_id": "native:buffer", "inputs": [], "outputs": []},
+            flytower_job_parameters={"process_id": "native:buffer", "inputs": [], "outputs": []},
         )
 
         response = admin_client.get(f"/processes/manage/jobs/{job.pk}?f=json")
@@ -143,4 +143,4 @@ class TestManageJob:
         # the request on the wire is only for debugging in the database
         assert response.status_code == 200
         assert response.json()["job_parameters"] == {"inputs": {"DISTANCE": 10.0}, "outputs": {}}
-        assert "qsl_job_parameters" not in response.json()
+        assert "flytower_job_parameters" not in response.json()

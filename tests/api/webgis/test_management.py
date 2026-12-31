@@ -1,5 +1,5 @@
 import pytest
-from qgis_server_light.interface.exporter import extract
+from flytower.interface.exporter import extract
 from rest_framework import status
 from rest_framework.test import APIClient
 from xsdata.formats.dataclass.serializers import DictEncoder

@@ -1,11 +1,11 @@
 import pytest
-from qgis_server_light.interface.exporter.extract import Field as QslField
+from flytower.interface.exporter.extract import Field as FlytowerField
 
 from georama.integration.factories import FieldFactory, VectorFactory
 
 
 class TestVectorPrimaryKey:
-    """The primary key of a vector is taken from the field definitions QSL exported. Only
+    """The primary key of a vector is taken from the field definitions Flytower exported. Only
     one field is expected to be the primary key.
     """
 
@@ -13,11 +13,11 @@ class TestVectorPrimaryKey:
     def test_primary_key_field_name(self, project_global_organisation):
         vector = VectorFactory.create(project=project_global_organisation, fields=[])
         owner_id = FieldFactory.create(datasource=vector, name="owner_id")
-        owner_id.set_definition_from_qsl(QslField(name="owner_id", type="int4"))
+        owner_id.set_definition_from_flytower(FlytowerField(name="owner_id", type="int4"))
         owner_id.save()
         parcel_id = FieldFactory.create(datasource=vector, name="parcel_id")
-        parcel_id.set_definition_from_qsl(
-            QslField(name="parcel_id", type="int4", is_primary_key=True, is_generated=True)
+        parcel_id.set_definition_from_flytower(
+            FlytowerField(name="parcel_id", type="int4", is_primary_key=True, is_generated=True)
         )
         parcel_id.save()
         assert vector.primary_key_field_name == "parcel_id"
@@ -47,7 +47,7 @@ class TestGeometrylessVector:
             # the factory picks the styles by geometry type
             styles=[],
         )
-        assert vector.crs_to_qsl is None
+        assert vector.crs_to_flytower is None
         assert vector.bbox_to_list is None
         assert vector.bbox_2d_string is None
         # the list of the manager shows it as table

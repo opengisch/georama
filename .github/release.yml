@@ -16,9 +16,9 @@ changelog:
     - title: WebGis changes
       labels:
         - webgis
-    - title: QGIS-Server-Light changes
+    - title: Flytower changes
       labels:
-        - qsl-bump
+        - flytower-bump
     - title: Dependency Changes
       labels:
         - dependencies

@@ -3,9 +3,9 @@ from types import SimpleNamespace
 
 import pytest
 from asgiref.sync import async_to_sync
-from qgis_server_light.interface.common import BBox
-from qgis_server_light.interface.dispatcher.common import Status
-from qgis_server_light.interface.exporter.extract import (
+from flytower.interface.common import BBox
+from flytower.interface.dispatcher.common import Status
+from flytower.interface.exporter.extract import (
     Config,
     Datasets,
     DataSource,
@@ -20,10 +20,10 @@ from qgis_server_light.interface.exporter.extract import (
     Vector,
     XYZSource,
 )
-from qgis_server_light.interface.job.common.output import JobResult
-from qgis_server_light.interface.job.render.input import QslJobParameterRender
+from flytower.interface.job.common.output import JobResult
+from flytower.interface.job.render.input import JobParameterRender
 
-from georama.webgis.adapters.qsl import theme_json_from_project_config
+from georama.webgis.adapters.flytower import theme_json_from_project_config
 from georama.webgis.interfaces.geomapfish.themes_json_2_8.dataclasses import (
     LayerGroup,
     WmsLayer,
@@ -96,7 +96,7 @@ def project_config(tree, datasets):
 
 
 @pytest.fixture
-def wms_layer_index(datasets, qsl_job_layer):
+def wms_layer_index(datasets, flytower_job_layer):
     """Stands in for `georama.webgis.models.WmsLayer`, which needs a datasource in the DB."""
     yield {
         ds.id: SimpleNamespace(
@@ -115,7 +115,7 @@ def wms_layer_index(datasets, qsl_job_layer):
                 max_resolution_hint=999999999.0,
                 child_layers=[],
             ),
-            to_qsl_job_layer=lambda: qsl_job_layer,
+            to_flytower_job_layer=lambda: flytower_job_layer,
         )
         for ds in [*datasets.vector, *datasets.raster]
     }
@@ -295,13 +295,13 @@ NO_BACKGROUND_TREE = Tree(
 class TestBackgroundThumbnail:
     @pytest.mark.parametrize("tree, datasets", [(BACKGROUND_ONLY_TREE, Datasets(raster=[ORTHO]))])
     def test_rendered_over_configured_extent(
-        self, settings, themes_json, posted_jobs, qsl_job_layer
+        self, settings, themes_json, posted_jobs, flytower_job_layer
     ):
         _, background_layers, _, _ = themes_json
 
         assert posted_jobs == [
-            QslJobParameterRender(
-                layers=[qsl_job_layer],
+            JobParameterRender(
+                layers=[flytower_job_layer],
                 bbox=BBox.from_string(settings.WEBGIS_BACKGROUND_THUMBNAIL_EXTENT),
                 crs=settings.WEBGIS_BACKGROUND_THUMBNAIL_CRS,
                 width=220,
@@ -337,9 +337,7 @@ class TestLayerMetadata:
             (NO_BACKGROUND_TREE, Datasets(vector=[COLLAPSED_RIVERS]), False),
         ],
     )
-    def test_legend_expansion_follows_qgis_layer(
-        self, themes_json, is_legend_expanded
-    ):
+    def test_legend_expansion_follows_qgis_layer(self, themes_json, is_legend_expanded):
         theme, _, _, _ = themes_json
 
         assert theme.children[0].metadata.is_legend_expanded is is_legend_expanded

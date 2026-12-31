@@ -3,10 +3,9 @@ from types import SimpleNamespace
 
 import pytest
 from django.contrib.messages import get_messages
-from guardian.shortcuts import assign_perm
-from qgis_server_light.interface.common import BBox, Crs
-from qgis_server_light.interface.exporter.api import ExportResult
-from qgis_server_light.interface.exporter.extract import (
+from flytower.interface.common import BBox, Crs
+from flytower.interface.exporter.api import ExportResult
+from flytower.interface.exporter.extract import (
     Config,
     Datasets,
     DataSource,
@@ -19,8 +18,9 @@ from qgis_server_light.interface.exporter.extract import (
     Tree,
     TreeGroup,
 )
-from qgis_server_light.interface.exporter.extract import Project as QslProject
-from qgis_server_light.interface.exporter.extract import Vector as QslVector
+from flytower.interface.exporter.extract import Project as FlytowerProject
+from flytower.interface.exporter.extract import Vector as FlytowerVector
+from guardian.shortcuts import assign_perm
 from rest_framework import status
 from rest_framework.test import APIClient
 from xsdata.formats.dataclass.serializers import JsonSerializer
@@ -95,7 +95,7 @@ def mock_export_result(monkeypatch, result):
     async def call_exporter(project_path):
         return response
 
-    monkeypatch.setattr(view_sets, "call_qsl_exporter", call_exporter)
+    monkeypatch.setattr(view_sets, "call_flytower_exporter", call_exporter)
 
 
 @pytest.fixture
@@ -111,7 +111,7 @@ def non_integrated_project_file(settings, tmp_path, organisation):
 @pytest.fixture
 def export_failure():
     return ResultWithMessages(
-        project=QslProject(version="3.44", name="Broken project"),
+        project=FlytowerProject(version="3.44", name="Broken project"),
         exporter=Exporter(qgis_version="3.44"),
         messages=[
             ExportMessage(
@@ -132,7 +132,7 @@ def export_failure():
 @pytest.fixture
 def rivers_export():
     return Config(
-        project=QslProject(version="3.44", name="Rivers project"),
+        project=FlytowerProject(version="3.44", name="Rivers project"),
         exporter=Exporter(qgis_version="3.44"),
         meta_data=MetaData(service=Service(contact_organization=None, contact_mail=None)),
         tree=Tree(
@@ -142,7 +142,7 @@ def rivers_export():
         ),
         datasets=Datasets(
             vector=[
-                QslVector(
+                FlytowerVector(
                     id="rivers",
                     name="rivers",
                     title="Rivers",
@@ -617,7 +617,7 @@ class TestPreviewFailureDuringIntegration:
             monkeypatch,
             ExportResult(successful=True, content=JsonSerializer().render(rivers_export)),
         )
-        # QSL fails on every rendering, the datasource preview as the project preview
+        # Flytower fails on every rendering, the datasource preview as the project preview
         posted_jobs.answer = failed_render_job_result
 
         response = organisation_admin_client.post(

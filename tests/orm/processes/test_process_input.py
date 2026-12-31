@@ -1,6 +1,6 @@
 import pytest
+from flytower.interface.job.process.description import LayerKind, LayerMarker
 from pytest_lazy_fixtures import lf
-from qgis_server_light.interface.job.process.description import QslLayerKind, QslLayerMarker
 
 
 @pytest.mark.django_db
@@ -10,43 +10,37 @@ class TestProcessInputFits:
         [
             (
                 lf("rivers_process_input"),
-                QslLayerMarker(kinds=[QslLayerKind.VECTOR], geometry_types=["Line", "Polygon"]),
+                LayerMarker(kinds=[LayerKind.VECTOR], geometry_types=["Line", "Polygon"]),
                 True,
             ),
             # the rivers are lines, a parameter for polygons doesn't take them
             (
                 lf("rivers_process_input"),
-                QslLayerMarker(kinds=[QslLayerKind.VECTOR], geometry_types=["Polygon"]),
+                LayerMarker(kinds=[LayerKind.VECTOR], geometry_types=["Polygon"]),
                 False,
             ),
-            (lf("rivers_process_input"), QslLayerMarker(kinds=[QslLayerKind.RASTER]), False),
-            (lf("dem_process_input"), QslLayerMarker(kinds=[QslLayerKind.RASTER]), True),
+            (lf("rivers_process_input"), LayerMarker(kinds=[LayerKind.RASTER]), False),
+            (lf("dem_process_input"), LayerMarker(kinds=[LayerKind.RASTER]), True),
             (
                 lf("dem_process_input"),
-                QslLayerMarker(kinds=[QslLayerKind.VECTOR], geometry_types=["Point", "Line"]),
+                LayerMarker(kinds=[LayerKind.VECTOR], geometry_types=["Point", "Line"]),
                 False,
             ),
             # a parameter of mixed kind offers vector and raster layers
             (
                 lf("rivers_process_input"),
-                QslLayerMarker(
-                    kinds=[QslLayerKind.VECTOR, QslLayerKind.RASTER], geometry_types=["Line"]
-                ),
+                LayerMarker(kinds=[LayerKind.VECTOR, LayerKind.RASTER], geometry_types=["Line"]),
                 True,
             ),
             (
                 lf("dem_process_input"),
-                QslLayerMarker(
-                    kinds=[QslLayerKind.VECTOR, QslLayerKind.RASTER], geometry_types=["Line"]
-                ),
+                LayerMarker(kinds=[LayerKind.VECTOR, LayerKind.RASTER], geometry_types=["Line"]),
                 True,
             ),
             # the geometry types of the mixed kind parameter still apply to the vectors
             (
                 lf("places_process_input"),
-                QslLayerMarker(
-                    kinds=[QslLayerKind.VECTOR, QslLayerKind.RASTER], geometry_types=["Line"]
-                ),
+                LayerMarker(kinds=[LayerKind.VECTOR, LayerKind.RASTER], geometry_types=["Line"]),
                 False,
             ),
         ],
@@ -74,9 +68,9 @@ class TestProcessInputDescribesItself:
         )
 
     def test_job_layer_is_named_by_the_process_input(self, rivers_process_input):
-        qsl_job_layer = rivers_process_input.to_qsl_job_layer()
+        flytower_job_layer = rivers_process_input.to_flytower_job_layer()
 
         # the worker knows the layer by the process input, not by the datasource
-        assert qsl_job_layer.id == str(rivers_process_input.id)
-        assert qsl_job_layer.name == "rivers"
-        assert qsl_job_layer.driver == "ogr"
+        assert flytower_job_layer.id == str(rivers_process_input.id)
+        assert flytower_job_layer.name == "rivers"
+        assert flytower_job_layer.driver == "ogr"

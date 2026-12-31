@@ -1,21 +1,21 @@
-name: QSLCompatibility
+name: FlytowerCompatibility
 on:
-  # early warning before a QSL release, also for QSL changes without impact label
+  # early warning before a Flytower release, also for Flytower changes without impact label
   schedule:
     - cron: "0 4 * * 1"
   workflow_dispatch:
     inputs:
-      qsl-ref:
-        description: QSL ref the suite runs against, e.g. main, v26.2 or refs/pull/<n>/head
+      flytower-ref:
+        description: Flytower ref the suite runs against, e.g. main, v2 or refs/pull/<n>/head
         default: main
         type: string
 permissions:
   contents: read
 jobs:
-  test-qsl:
-    name: Test georama on QSL sources
+  test-flytower:
+    name: Test georama on Flytower sources
     runs-on: ubuntu-latest
-    # builds georama and the QSL dev image (QGIS included), more than the 10 minutes of test.yaml
+    # builds georama and the Flytower dev image (QGIS included), more than the 10 minutes of test.yaml
     timeout-minutes: 30
     steps:
       - name: Set up Docker Buildx
@@ -25,27 +25,27 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: georama
-      - name: Checkout QGIS-Server-Light
+      - name: Checkout Flytower
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: opengisch/qgis-server-light
+          repository: opengisch/flytower
           # a schedule has no inputs
-          ref: ${{ inputs.qsl-ref || 'main' }}
-          path: qgis-server-light
+          ref: ${{ inputs.flytower-ref || 'main' }}
+          path: flytower
       - name: Prepare Build Environment
         working-directory: georama
-        # same as test.yaml, plus the local qsl sources override
+        # same as test.yaml, plus the local flytower sources override
         run: |
           cp .env.example .env
-          echo "COMPOSE_FILE=compose.yml:compose.dev.yml:compose.dev_with_qsl.yml" >> .env
-          echo "LOCAL_QSL_SOURCES=${GITHUB_WORKSPACE}/qgis-server-light" >> .env
+          echo "COMPOSE_FILE=compose.yml:compose.dev.yml:compose.dev_with_flytower.yml" >> .env
+          echo "LOCAL_FLYTOWER_SOURCES=${GITHUB_WORKSPACE}/flytower" >> .env
           echo "UID=$(id -u)" >> .env
           echo "GID=$(id -g)" >> .env
           cat .env
-      - name: Build Georama and QGIS-Server-Light Images
+      - name: Build Georama and Flytower Images
         working-directory: georama
         run: |
-          docker compose build georama qsl-worker qsl-exporter
+          docker compose build georama flytower-worker flytower-exporter
       - name: Start Docker composition
         working-directory: georama
         run: docker compose up -d
