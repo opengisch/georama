@@ -94,7 +94,7 @@ services:
   georama-db:
     platform: "linux/amd64"
     restart: unless-stopped
-    image: postgis/postgis:17-3.6
+    image: postgis/postgis:17-3.7
     volumes:
       - "georama-db:/var/lib/postgresql/data"
     environment:
