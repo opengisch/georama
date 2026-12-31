@@ -5,15 +5,15 @@ from django.http import HttpResponse
 from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
-from qgis_server_light.interface.dispatcher.common import Status
-from qgis_server_light.interface.job.common.output import JobResult
+from flytower.interface.dispatcher.common import Status
+from flytower.interface.job.common.output import JobResult
 from xsdata.exceptions import ParserError
 from xsdata.formats.dataclass.parsers import DictDecoder, XmlParser
 from xsdata.formats.dataclass.parsers.config import ParserConfig
 
 from georama.core.common.request import GeoramaHttpRequest
-from georama.maps.adapter.qsl import resolve_other_crs
-from georama.maps.apps import MapsConfig, qsl_redis_queue
+from georama.maps.adapter.flytower import resolve_other_crs
+from georama.maps.apps import MapsConfig, flytower_redis_queue
 from georama.maps.exception.job import JobExecutionError, UnexpectedBehaviourError
 from georama.maps.interfaces.georama.requests import (
     GetLegendGraphicRequestParams,
@@ -193,10 +193,10 @@ class OgcServer(View):
         )
         get_feature_parameter = operation.query_parameters_to_get_feature_request(params)
 
-        job = await sync_to_async(operation.getfeature_to_qslgetfeaturejob, thread_sensitive=True)(
-            get_feature_parameter
-        )
-        result, status = await qsl_redis_queue.post(job, Config().job_timeout)
+        job = await sync_to_async(
+            operation.getfeature_to_flytower_feature_job, thread_sensitive=True
+        )(get_feature_parameter)
+        result, status = await flytower_redis_queue.post(job, Config().job_timeout)
 
         self.handle_job_result(result, status)
 
@@ -337,7 +337,7 @@ class OgcServer(View):
             else:
                 return HttpResponse("Only WMS Service is available", 500)
             config = Config()
-            result, status = await qsl_redis_queue.post(job, config.job_timeout)
+            result, status = await flytower_redis_queue.post(job, config.job_timeout)
 
             self.handle_job_result(result, status)
 
@@ -389,7 +389,7 @@ class OgcServer(View):
             try:
                 get_feature_parameter = XmlParser().from_bytes(request.body, GetFeature200)
                 job = await sync_to_async(
-                    operation.getfeature_to_qslgetfeaturejob, thread_sensitive=True
+                    operation.getfeature_to_flytower_feature_job, thread_sensitive=True
                 )(get_feature_parameter)
             except ParserError as e:
                 logging.error(e)
@@ -398,7 +398,7 @@ class OgcServer(View):
                     status=400,
                     content_type="text/xml",
                 )
-            result, status = await qsl_redis_queue.post(job, Config().job_timeout)
+            result, status = await flytower_redis_queue.post(job, Config().job_timeout)
 
             self.handle_job_result(result, status)
 

@@ -14,11 +14,11 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django_filters.rest_framework import DjangoFilterBackend
-from qgis_server_light.interface.exporter.api import ExportResult
-from qgis_server_light.interface.exporter.extract import Config, ExportMessage, ResultWithMessages
-from qgis_server_light.interface.exporter.extract import Custom as QslCustom
-from qgis_server_light.interface.exporter.extract import Raster as QslRaster
-from qgis_server_light.interface.exporter.extract import Vector as QslVector
+from flytower.interface.exporter.api import ExportResult
+from flytower.interface.exporter.extract import Config, ExportMessage, ResultWithMessages
+from flytower.interface.exporter.extract import Custom as FlytowerCustom
+from flytower.interface.exporter.extract import Raster as FlytowerRaster
+from flytower.interface.exporter.extract import Vector as FlytowerVector
 from rest_framework import filters, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -33,7 +33,7 @@ from georama.core.common.api import (
 )
 from georama.core.common.menu import ActionType, Breadcrumb, BreadcrumbAction
 from georama.core.common.request import GeoramaDrfRequest
-from georama.core.qsl_utils import render_image
+from georama.core.flytower_utils import render_image
 from georama.integration.api.serializers import (
     CustomDatasourceSerializer,
     DatasourceSerializer,
@@ -48,7 +48,7 @@ from georama.integration.models import Custom, Project, Raster, Vector, VectorFi
 from georama.integration.models.datasource import (
     Datasource,
 )
-from georama.maps.adapter.qsl import call_qsl_exporter
+from georama.maps.adapter.flytower import call_flytower_exporter
 
 
 class ManageProjectViewSet(GeoramaPreviewMixin, GeoramaManagerViewSet):
@@ -112,11 +112,11 @@ class ManageProjectViewSet(GeoramaPreviewMixin, GeoramaManagerViewSet):
             + project_json.datasets.custom
         )
         for layer in project_json_datasets:
-            if isinstance(layer, QslVector):
+            if isinstance(layer, FlytowerVector):
                 datasource_model = Vector
-            elif isinstance(layer, QslRaster):
+            elif isinstance(layer, FlytowerRaster):
                 datasource_model = Raster
-            elif isinstance(layer, QslCustom):
+            elif isinstance(layer, FlytowerCustom):
                 datasource_model = Custom
             else:
                 raise LookupError("Unexpected datasource type was passed")
@@ -134,7 +134,7 @@ class ManageProjectViewSet(GeoramaPreviewMixin, GeoramaManagerViewSet):
                     f" New dataset will be added {layer.name} (qgis-layer-id: {layer.id}) "
                 )
                 datasource = datasource_model(qgis_layer_id=layer.id, project=project_db)
-            await datasource.set_values_from_qsl(layer)
+            await datasource.set_values_from_flytower(layer)
             await datasource.asave()
             logging.debug(
                 f" ✓ Dataset {layer.name} (qgis-layer-id: {layer.id})"
@@ -142,15 +142,17 @@ class ManageProjectViewSet(GeoramaPreviewMixin, GeoramaManagerViewSet):
             )
             # Generate preview for the datasource
             if datasource.is_spatial:
-                qsl_layer = await sync_to_async(lambda ds: ds.to_qsl_job_layer())(datasource)
+                flytower_layer = await sync_to_async(lambda ds: ds.to_flytower_job_layer())(
+                    datasource
+                )
                 # a missing preview is no reason to stop the integration halfway
                 preview = await cls.preview_or_warning(
                     request,
                     datasource,
                     render_image(
-                        [qsl_layer],
+                        [flytower_layer],
                         datasource.extent_in_axis_order,
-                        datasource.crs_to_qsl.auth_id,
+                        datasource.crs_to_flytower.auth_id,
                         250,
                         250,
                     ),
@@ -168,26 +170,27 @@ class ManageProjectViewSet(GeoramaPreviewMixin, GeoramaManagerViewSet):
                     )
             if isinstance(datasource, Vector):
                 logging.debug(" Handling of related fields.")
-                layer: QslVector
-                for qsl_field in layer.fields:
+                layer: FlytowerVector
+                for flytower_field in layer.fields:
                     field_qs = VectorField.objects.filter(
-                        name=qsl_field.name,
+                        name=flytower_field.name,
                         datasource=datasource,
                     )
                     if not await field_qs.aexists():
                         logging.debug(
-                            f"   New Field {qsl_field.name} (type: {qsl_field.type}) will be added."
+                            f"   New Field {flytower_field.name} (type: {flytower_field.type}) "
+                            "will be added."
                         )
                         field = VectorField(
                             datasource=datasource,
                         )
                     else:
                         logging.debug(
-                            f"   Field {qsl_field.name} (type: {qsl_field.type})"
+                            f"   Field {flytower_field.name} (type: {flytower_field.type})"
                             f" was found and will be updated."
                         )
                         field: VectorField = await field_qs.aget()
-                    await field.set_values_from_qsl(qsl_field)
+                    await field.set_values_from_flytower(flytower_field)
                     await field.asave()
                     logging.debug(
                         f"   ✓ Field {field.name} (type: {field.type})"
@@ -305,7 +308,7 @@ class ManageProjectViewSet(GeoramaPreviewMixin, GeoramaManagerViewSet):
         if not project_file.project_path.exists():
             raise Http404(f"Project with path {project_file.project_path} not found")
 
-        response = await call_qsl_exporter(project_file.path_from_root)
+        response = await call_flytower_exporter(project_file.path_from_root)
         if response.status_code != status.HTTP_200_OK:
             msg = _("Communication with Exporter API was not successful STATUSCODE:")
             return HttpResponseServerError(f"{msg} {response.status_code}")

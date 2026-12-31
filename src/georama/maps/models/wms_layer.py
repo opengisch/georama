@@ -8,11 +8,11 @@ from django.templatetags.static import static
 from django.urls import reverse
 from django.utils.http import urlencode
 from django.utils.translation import gettext_lazy as _
+from flytower.interface.common import BBox
+from flytower.interface.job.common.input import JobLayer
 from guardian.managers import GroupObjectPermissionManager, UserObjectPermissionManager
 from guardian.models import GroupObjectPermissionBase, UserObjectPermissionBase
 from pyproj import Transformer
-from qgis_server_light.interface.common import BBox
-from qgis_server_light.interface.job.common.input import QslJobLayer
 
 from georama.core.common.managers import OrganisationalManager
 from georama.integration.models import Datasource
@@ -98,11 +98,11 @@ class WmsLayerAbstract(models.Model):
     @property
     def extent_in_axis_order(self) -> BBox:
         """The extent in the axis order of its crs, as WMS 1.3.0 expects it for BBOX and
-        BoundingBox (e.g. lat/lon for EPSG:4326). The stored extent is always x/y as QSL
+        BoundingBox (e.g. lat/lon for EPSG:4326). The stored extent is always x/y as Flytower
         delivers it.
         """
         extent = BBox.from_string(self.extent)
-        if not self.get_datasource.crs_to_qsl.axis_inverted:
+        if not self.get_datasource.crs_to_flytower.axis_inverted:
             return extent
         return BBox(
             x_min=extent.y_min,
@@ -133,7 +133,7 @@ class WmsLayerAbstract(models.Model):
             VERSION=Version.v_1_3_0.value,
             LAYERS=",".join([self.identifier]),
             BBOX=self.extent_in_axis_order.to_string(),
-            CRS=self.get_datasource.crs_to_qsl.auth_id,
+            CRS=self.get_datasource.crs_to_flytower.auth_id,
             WIDTH=self.preview_dimensions_new_tab[0],
             HEIGHT=self.preview_dimensions_new_tab[1],
             FORMAT="image/png",
@@ -162,7 +162,7 @@ class WmsLayerAbstract(models.Model):
             "VERSION": "2.0.0",
             "TYPENAMES": f"{WfsOperation.own_namespace}:"
             f"{WfsOperation.encode_layer_name(self.identifier)}",
-            "SRSNAME": self.get_datasource.crs_to_qsl.ogc_urn,
+            "SRSNAME": self.get_datasource.crs_to_flytower.ogc_urn,
             "OUTPUTFORMAT": output_format,
         }
         return urlencode(url_params)
@@ -205,7 +205,7 @@ class WmsLayerAbstract(models.Model):
             self.extent = datasource.bbox_2d_string
 
         # If extent_wgs84 is updated, convert it back to extent
-        if self.extent_wgs84 and datasource.crs_to_qsl.auth_id:
+        if self.extent_wgs84 and datasource.crs_to_flytower.auth_id:
             bbox_extent = self._from_wgs84_extent(BBox.from_string(self.extent_wgs84))
             self.extent = bbox_extent.to_2d_string()
 
@@ -244,7 +244,7 @@ class WmsLayerAbstract(models.Model):
 
     def _from_wgs84_extent(self, bbox: BBox) -> BBox:
         """Convert from WGS84 extent back to the layer's native CRS extent."""
-        dest_crs = self.get_datasource.crs_to_qsl.auth_id
+        dest_crs = self.get_datasource.crs_to_flytower.auth_id
         transformer = Transformer.from_crs("EPSG:4326", dest_crs, always_xy=True)
         ll_corner = transformer.transform(bbox.x_min, bbox.y_min)
         ur_corner = transformer.transform(bbox.x_max, bbox.y_max)
@@ -270,8 +270,8 @@ class WmsLayerAbstract(models.Model):
     def preview_height(self):
         return self.preview_dimensions[1]
 
-    def to_qsl_job_layer(self, style_name: str | None = None) -> QslJobLayer:
-        return self.get_datasource.to_qsl_job_layer(
+    def to_flytower_job_layer(self, style_name: str | None = None) -> JobLayer:
+        return self.get_datasource.to_flytower_job_layer(
             identifier=self.identifier, name=self.get_metadata.title, style_name=style_name
         )
 

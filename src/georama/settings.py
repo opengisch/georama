@@ -20,7 +20,7 @@ from django.utils.translation import gettext_lazy as _
 LIST_ENV_SEPARATOR = " "
 GEORAMA_ENV_PREFIX = "GEORAMA"
 # settings of third party apps already start with the name of their app
-# (e.g. QSL_*), so the setting name is used as is for the env var
+# (e.g. FLYTOWER_*), so the setting name is used as is for the env var
 THIRD_PARTY_ENV_PREFIX = None
 
 
@@ -547,14 +547,14 @@ class Base(Configuration):
     # Georama specific settings
     ###########################
 
-    # QSL exporter settings
-    QSL_EXPORTER_UNIFY_LAYER_NAMES_BY_GROUP = values.BooleanValue(
+    # Flytower exporter settings
+    FLYTOWER_EXPORTER_UNIFY_LAYER_NAMES_BY_GROUP = values.BooleanValue(
         True, environ_prefix=GEORAMA_ENV_PREFIX
     )
-    QSL_EXPORTER_URL = values.Value(environ_required=True, environ_prefix=GEORAMA_ENV_PREFIX)
+    FLYTOWER_EXPORTER_URL = values.Value(environ_required=True, environ_prefix=GEORAMA_ENV_PREFIX)
 
-    # shared with the QSL workers, which read the same env var
-    QSL_REDIS_URL = values.Value(environ_required=True, environ_prefix=THIRD_PARTY_ENV_PREFIX)
+    # shared with the Flytower workers, which read the same env var
+    FLYTOWER_REDIS_URL = values.Value(environ_required=True, environ_prefix=THIRD_PARTY_ENV_PREFIX)
 
     # GeoGirafe stuff
     WEBGISURL = values.Value(environ_required=True, environ_prefix=GEORAMA_ENV_PREFIX)
@@ -613,11 +613,11 @@ class Base(Configuration):
     # seconds a synchronous process execution waits for the job before it falls back to
     # the asynchronous answer
     PROCESSES_SYNC_EXECUTE_TIMEOUT = values.FloatValue(10.0, environ_prefix=GEORAMA_ENV_PREFIX)
-    # seconds a process job is kept, aligned with the expiry of the job hash in QSL
+    # seconds a process job is kept, aligned with the expiry of the job hash in Flytower
     PROCESSES_JOB_EXPIRE = values.IntegerValue(86400, environ_prefix=GEORAMA_ENV_PREFIX)
     # seconds the job page waits before it fetches the state of a running job again
     PROCESSES_JOB_POLL_INTERVAL = values.IntegerValue(2, environ_prefix=GEORAMA_ENV_PREFIX)
-    # the dir the process-workers write the job outputs to (QSL_PROCESS_OUTPUT_DIR), shared
+    # the dir the process-workers write the job outputs to (FLYTOWER_PROCESS_OUTPUT_DIR), shared
     # with Georama so it can serve the files
     PROCESSES_OUTPUT_DIR = values.Value("/io/process_output", environ_prefix=GEORAMA_ENV_PREFIX)
     # executions per time window in the notation of the REST framework (`60/hour`), all
@@ -641,7 +641,7 @@ class Base(Configuration):
     WEBGIS_OGC_SERVER_NAME = values.Value("georama.webgis", environ_prefix=GEORAMA_ENV_PREFIX)
 
     # crs offered in addition to the crs of a layer (WFS OtherCRS), e.g. EPSG codes. They
-    # are resolved and transformed by QSL. The setting is looked up per app by its name.
+    # are resolved and transformed by Flytower. The setting is looked up per app by its name.
     MAPS_OGC_OTHER_CRS = values.ListValue(
         ["EPSG:3857", "EPSG:4326"],
         separator=LIST_ENV_SEPARATOR,
@@ -811,8 +811,8 @@ class Static(Base):
     CSRF_TRUSTED_ORIGINS = None
     DATA_INTEGRATION_ROOT = "/tmp"
     ORGANISATION_DOMAIN = None
-    QSL_EXPORTER_URL = None
+    FLYTOWER_EXPORTER_URL = None
     WEBGISURL = None
-    QSL_REDIS_URL = "redis://"
+    FLYTOWER_REDIS_URL = "redis://"
     # collectstatic must produce the files served in production
     STORAGES = Prod.STORAGES

@@ -1,4 +1,4 @@
-from qgis_server_light.interface.common import Crs
+from flytower.interface.common import Crs
 from xsdata.formats.dataclass.serializers import XmlSerializer
 from xsdata.formats.dataclass.serializers.config import SerializerConfig
 

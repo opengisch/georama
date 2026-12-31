@@ -1,13 +1,13 @@
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
-from qgis_server_light.dispatcher.redis_asio import RedisQueue
+from flytower.dispatcher.redis_asio import RedisQueue
 
 from georama.core.common.apps import GeoramaAbstractConfig
 from georama.maps.maps_config import Config
 
 central_app_label = "maps"
 
-qsl_redis_queue = RedisQueue.create(Config().redis_url)
+flytower_redis_queue = RedisQueue.create(Config().redis_url)
 
 
 class MapsConfig(GeoramaAbstractConfig):

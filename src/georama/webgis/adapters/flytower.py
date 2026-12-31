@@ -4,9 +4,8 @@ from urllib.parse import unquote
 
 from asgiref.sync import sync_to_async
 from django.conf import settings
-from httpx import RequestError
-from qgis_server_light.interface.common import BBox
-from qgis_server_light.interface.exporter.extract import (
+from flytower.interface.common import BBox
+from flytower.interface.exporter.extract import (
     Config,
     DataSet,
     TreeGroup,
@@ -14,8 +13,9 @@ from qgis_server_light.interface.exporter.extract import (
     WmtsSource,
     XYZSource,
 )
+from httpx import RequestError
 
-from georama.core.qsl_utils import render_image
+from georama.core.flytower_utils import render_image
 from georama.maps.services.wfs_2_0_0 import WfsOperation
 from georama.webgis.interfaces.geomapfish.themes_json_2_8.dataclasses import (
     LayerGroup,
@@ -47,7 +47,7 @@ def extend_bbox(bbox: BBox, bbox_extension: BBox):
 
 
 async def render_background_thumbnail(wms_layer: GeoramaWmsLayer) -> str | None:
-    """Renders the thumbnail of a background layer through QSL.
+    """Renders the thumbnail of a background layer through Flytower.
 
     Args:
         wms_layer: The background layer.
@@ -56,9 +56,9 @@ async def render_background_thumbnail(wms_layer: GeoramaWmsLayer) -> str | None:
         The png as data url or `None` if rendering failed.
     """
     try:
-        qsl_layer = await sync_to_async(lambda: wms_layer.to_qsl_job_layer())()
+        flytower_layer = await sync_to_async(lambda: wms_layer.to_flytower_job_layer())()
         image = await render_image(
-            [qsl_layer],
+            [flytower_layer],
             BBox.from_string(settings.WEBGIS_BACKGROUND_THUMBNAIL_EXTENT),
             settings.WEBGIS_BACKGROUND_THUMBNAIL_CRS,
             *BACKGROUND_THUMBNAIL_DIMENSIONS,
@@ -72,7 +72,7 @@ async def render_background_thumbnail(wms_layer: GeoramaWmsLayer) -> str | None:
 
 
 async def handle_dataset(
-    qsl_dataset: DataSet,
+    flytower_dataset: DataSet,
     gg_children: list[LayerGroup | WmsLayer | WmtsLayer],
     bbox: BBox,
     wms_layer_index: WmsLayerIndex,
@@ -80,12 +80,12 @@ async def handle_dataset(
     ogc_servers: OgcServers,
 ):
     # Vector layers without geometries are skipped during data integration
-    if not qsl_dataset.is_spatial:
+    if not flytower_dataset.is_spatial:
         return
-    wms_layer = wms_layer_index[qsl_dataset.id]
+    wms_layer = wms_layer_index[flytower_dataset.id]
     gg_wms_layer = wms_layer.as_gg_wms_layer
-    if qsl_dataset.is_background:
-        source = qsl_dataset.source.definition
+    if flytower_dataset.is_background:
+        source = flytower_dataset.source.definition
         if source.remote:
             if isinstance(source, XYZSource):
                 source_url = unquote(source.url)
@@ -142,19 +142,19 @@ async def handle_dataset(
                         style=source.styles or "default",
                         metadata=MetaData(),
                     )
-        gg_wms_layer.metadata.is_checked = qsl_dataset.is_checked
+        gg_wms_layer.metadata.is_checked = flytower_dataset.is_checked
         gg_wms_layer.metadata.thumbnail = await render_background_thumbnail(wms_layer)
         background_layers.append(gg_wms_layer)
         return
-    gg_wms_layer.metadata.is_checked = qsl_dataset.is_checked
-    gg_wms_layer.metadata.is_legend_expanded = qsl_dataset.is_expanded
+    gg_wms_layer.metadata.is_checked = flytower_dataset.is_checked
+    gg_wms_layer.metadata.is_legend_expanded = flytower_dataset.is_expanded
     if wms_layer.extent is not None:
         extend_bbox(bbox, BBox.from_string(wms_layer.extent))
     gg_children.append(gg_wms_layer)
 
 
 async def unwrap_group(
-    qsl_group: TreeGroup,
+    flytower_group: TreeGroup,
     config: Config,
     gg_children: list[LayerGroup | WmsLayer | WmtsLayer],
     bbox: BBox,
@@ -162,22 +162,22 @@ async def unwrap_group(
     background_layers: list[WmsLayer | WmtsLayer],
     ogc_servers: OgcServers,
 ):
-    for child in qsl_group.children:
-        qsl_tree_match = config.tree.find_by_name(child)
+    for child in flytower_group.children:
+        flytower_tree_match = config.tree.find_by_name(child)
 
-        if qsl_tree_match:
-            qsl_layer_group = config.datasets.find_group_by_id(qsl_tree_match.id)
-            if qsl_layer_group is None:
+        if flytower_tree_match:
+            flytower_layer_group = config.datasets.find_group_by_id(flytower_tree_match.id)
+            if flytower_layer_group is None:
                 raise LookupError(f"Group with id {child} was not found in config!")
 
             gg_group = LayerGroup(
-                id=qsl_tree_match.id,
-                name=qsl_layer_group.title,
-                metadata=MetaData(is_expanded=qsl_layer_group.is_expanded),
+                id=flytower_tree_match.id,
+                name=flytower_layer_group.title,
+                metadata=MetaData(is_expanded=flytower_layer_group.is_expanded),
             )
             # its a group again
             await unwrap_group(
-                qsl_tree_match,
+                flytower_tree_match,
                 config,
                 gg_group.children,
                 bbox,

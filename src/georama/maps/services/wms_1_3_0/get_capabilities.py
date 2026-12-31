@@ -1,6 +1,6 @@
 import logging
 
-from qgis_server_light.interface.common import BBox
+from flytower.interface.common import BBox
 from xsdata.formats.dataclass.parsers import DictDecoder
 from xsdata.formats.dataclass.parsers.config import ParserConfig
 from xsdata.formats.dataclass.serializers import JsonSerializer, XmlSerializer
@@ -113,7 +113,7 @@ class WmsGetCapabilities(WmsOperation):
     def get_capabilities(self) -> WmsCapabilities:
         capabilities = self.get_capabilities_body()
         for wms_layer in self.obtain_accessible_layers():
-            styles = wms_layer.datasource.styles_to_qsl
+            styles = wms_layer.datasource.styles_to_flytower
             style_names = [style.name for style in styles]
             if "default" not in style_names:
                 logging.debug(
@@ -130,7 +130,7 @@ class WmsGetCapabilities(WmsOperation):
                 wms_layer.identifier,
                 wms_layer.metadata.title,
                 wms_layer.metadata.description,
-                wms_layer.datasource.crs_to_qsl.auth_id,
+                wms_layer.datasource.crs_to_flytower.auth_id,
                 extent,
                 extent_wgs84,
                 style_names,

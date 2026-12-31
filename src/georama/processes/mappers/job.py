@@ -1,7 +1,7 @@
 from collections.abc import Callable
 
 from django.urls import reverse
-from qgis_server_light.interface.job.process.output import Reference
+from flytower.interface.job.process.output import Reference
 
 from georama.processes.interface.ogc_api.processes.part1.v_100.main import (
     Link,
@@ -13,7 +13,7 @@ from georama.processes.models.job import Job
 
 
 class JobMapper:
-    """Maps a job and the QSL result it holds to the status info and the results Georama
+    """Maps a job and the Flytower result it holds to the status info and the results Georama
     shows its clients. A file of the result is relative to the job dir, the client gets
     the download URL instead.
     """

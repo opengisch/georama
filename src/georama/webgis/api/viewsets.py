@@ -30,7 +30,7 @@ from georama.core.common.menu import ActionType, Breadcrumb, BreadcrumbAction
 from georama.core.common.request import GeoramaDrfRequest
 from georama.integration.models import Project
 from georama.maps.services.wfs_2_0_0 import WfsOperation
-from georama.webgis.adapters.qsl import (
+from georama.webgis.adapters.flytower import (
     WmsLayerIndex,
     theme_json_from_project_config,
 )
@@ -56,7 +56,7 @@ from georama.webgis.interfaces.geomapfish.themes_json_2_8.parsers import CustomD
 from georama.webgis.models import Metadata, Theme, UrlShortener, WmsLayer
 
 if TYPE_CHECKING:
-    from qgis_server_light.interface.exporter.extract import DataSet
+    from flytower.interface.exporter.extract import DataSet
 
 
 class ManageThemeViewSet(GeoramaManagerWithPermissionsViewSet):
@@ -148,14 +148,14 @@ class ManageThemeViewSet(GeoramaManagerWithPermissionsViewSet):
         # geometryless datasources get a WMS layer too, it only backs their OAPIF collection:
         # the theme json and the OGC services leave them out
         async for ds in project.datasources.all():
-            qsl_dataset = datasets_by_id.get(ds.qgis_layer_id)
+            flytower_dataset = datasets_by_id.get(ds.qgis_layer_id)
             wl = WmsLayer(
                 datasource=ds,
                 extent=ds.bbox,
                 extent_wgs84=ds.bbox_wgs84,
                 metadata=Metadata(title=ds.name),
                 theme=theme,
-                queryable=qsl_dataset.is_identifiable if qsl_dataset else True,
+                queryable=flytower_dataset.is_identifiable if flytower_dataset else True,
             )
             wms_layer_index[ds.qgis_layer_id] = wl
         await Metadata.objects.abulk_create(

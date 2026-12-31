@@ -4,7 +4,7 @@ answers them. Each type is shaped along its schema
 docstring, and holds only what Georama uses. The serializers next to it render them, an
 optional value which is `None` is left out there.
 
-They are Georama's own and not the ones of QSL on the wire, the mappers translate between
+They are Georama's own and not the ones of Flytower on the wire, the mappers translate between
 both. So the API can evolve without touching the contract with the process-workers.
 """
 

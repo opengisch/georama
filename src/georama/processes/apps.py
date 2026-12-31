@@ -1,14 +1,14 @@
 from django.db.models.signals import post_delete
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
-from qgis_server_light.dispatcher.redis_asio import RedisStateQueue
+from flytower.dispatcher.redis_asio import RedisStateQueue
 
 from georama.core.apps import GeoramaAbstractConfig
 from georama.maps.maps_config import Config
 
 central_app_label = "processes"
 
-qsl_redis_state_queue = RedisStateQueue.create(Config().redis_url)
+flytower_redis_state_queue = RedisStateQueue.create(Config().redis_url)
 
 
 class ProcessConfig(GeoramaAbstractConfig):

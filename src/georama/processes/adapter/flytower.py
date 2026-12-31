@@ -1,15 +1,15 @@
 from collections.abc import Iterable
 
-from qgis_server_light.interface.dispatcher.common import JobState
-from qgis_server_light.interface.job.common.input import ExecutionMode
-from qgis_server_light.interface.job.process.description import (
+from flytower.interface.dispatcher.common import JobState
+from flytower.interface.job.common.input import ExecutionMode
+from flytower.interface.job.process.description import (
     ProcessDescription,
     ProcessDescriptions,
     ProcessWarning,
 )
-from qgis_server_light.interface.job.process.input import QslJobParameterExecuteProcess
+from flytower.interface.job.process.input import JobParameterExecuteProcess
 
-from georama.processes.apps import qsl_redis_state_queue
+from georama.processes.apps import flytower_redis_state_queue
 from georama.processes.processes_config import Config
 
 
@@ -22,17 +22,17 @@ async def process_descriptions() -> ProcessDescriptions:
     """
     # processes for internal use are never handed to the publishing side of georama, they
     # are called by georama itself through `submit_job`
-    return publishable_process_descriptions(await qsl_redis_state_queue.process_descriptions())
+    return publishable_process_descriptions(await flytower_redis_state_queue.process_descriptions())
 
 
 def publishable_process_descriptions(
     process_descriptions: ProcessDescriptions,
 ) -> ProcessDescriptions:
-    """Leaves out the processes QSL marks as `internal` together with their warnings. They
+    """Leaves out the processes Flytower marks as `internal` together with their warnings. They
     are there for Georama itself, a publisher never gets to see them.
 
     Args:
-        process_descriptions: The descriptions as QSL serves them.
+        process_descriptions: The descriptions as Flytower serves them.
 
     Returns:
         The descriptions without the internal processes.
@@ -140,18 +140,18 @@ def non_published_process_descriptions(
 
 async def submit_job(
     job_id: str,
-    job_parameter: QslJobParameterExecuteProcess,
+    job_parameter: JobParameterExecuteProcess,
     execution_mode: ExecutionMode = ExecutionMode.ASYNC,
 ) -> None:
     """Hands the job to the process-workers and returns right away.
 
     Args:
-        job_id: The id of the Georama job, QSL keeps the state under the same id.
+        job_id: The id of the Georama job, Flytower keeps the state under the same id.
         job_parameter: The execute request on the wire.
         execution_mode: `ExecutionMode.SYNC` if `wait_for_job` follows, only then the
             worker notifies when it is done.
     """
-    await qsl_redis_state_queue.submit(job_id, job_parameter, execution_mode)
+    await flytower_redis_state_queue.submit(job_id, job_parameter, execution_mode)
 
 
 async def dismiss_job(job_id: str) -> None:
@@ -161,11 +161,11 @@ async def dismiss_job(job_id: str) -> None:
     Args:
         job_id: The id of the job.
     """
-    await qsl_redis_state_queue.dismiss(job_id)
+    await flytower_redis_state_queue.dismiss(job_id)
 
 
 async def job_state(job_id: str) -> JobState | None:
-    return await qsl_redis_state_queue.state(job_id)
+    return await flytower_redis_state_queue.state(job_id)
 
 
 async def wait_for_job(job_id: str) -> JobState | None:
@@ -177,7 +177,7 @@ async def wait_for_job(job_id: str) -> JobState | None:
         job_id: The id of the job.
 
     Returns:
-        The state after the job finished or the timeout passed, `None` if QSL doesn't know
+        The state after the job finished or the timeout passed, `None` if Flytower doesn't know
         the job (anymore).
     """
-    return await qsl_redis_state_queue.wait(job_id, to=Config().sync_execute_timeout)
+    return await flytower_redis_state_queue.wait(job_id, to=Config().sync_execute_timeout)

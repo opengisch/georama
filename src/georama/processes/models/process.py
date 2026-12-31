@@ -4,12 +4,12 @@ from django.contrib.auth import get_user_model
 from django.db import models
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
-from guardian.managers import GroupObjectPermissionManager, UserObjectPermissionManager
-from guardian.models import GroupObjectPermissionBase, UserObjectPermissionBase
-from qgis_server_light.interface.job.process.description import (
+from flytower.interface.job.process.description import (
     ProcessDescription,
     ProcessWarning,
 )
+from guardian.managers import GroupObjectPermissionManager, UserObjectPermissionManager
+from guardian.models import GroupObjectPermissionBase, UserObjectPermissionBase
 
 from georama.core.common.managers import OrganisationalManager
 from georama.core.models.organisation import Organisation
@@ -26,7 +26,7 @@ class Process(models.Model):
     and attached at runtime.
 
     Attributes:
-        process_description: The description QSL serves for the algorithm, `None` if no
+        process_description: The description Flytower serves for the algorithm, `None` if no
             alive worker serves it. Set by `ProcessQuerySet.adescribed` or the viewsets.
         process_detail: The description the client sees, with the process inputs it may
             use. Set by the viewset.

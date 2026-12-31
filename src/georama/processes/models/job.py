@@ -8,8 +8,8 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
-from qgis_server_light.interface.dispatcher.common import JobState, Status
-from qgis_server_light.interface.job.process.output import ProcessResult, Reference
+from flytower.interface.dispatcher.common import JobState, Status
+from flytower.interface.job.process.output import ProcessResult, Reference
 from xsdata.formats.dataclass.parsers import DictDecoder, JsonParser
 from xsdata.formats.dataclass.serializers import DictEncoder
 
@@ -21,14 +21,14 @@ User = get_user_model()
 
 
 class Job(models.Model):
-    """The record of an execution. QSL only keeps the state of a job for a while, the
+    """The record of an execution. Flytower only keeps the state of a job for a while, the
     job record keeps what Georama needs to answer for it afterwards: the execute request
     of the client, the last state and the result, until the job expires.
     """
 
     ORGANISATION_FIELD_NAME = "process__organisation"
 
-    STATUS_CODE_BY_QSL_STATUS = {
+    STATUS_CODE_BY_FLYTOWER_STATUS = {
         Status.QUEUED: StatusCode.ACCEPTED,
         Status.RUNNING: StatusCode.RUNNING,
         Status.SUCCESS: StatusCode.SUCCESSFUL,
@@ -39,7 +39,7 @@ class Job(models.Model):
     id = models.UUIDField(
         primary_key=True,
         default=uuid.uuid4,
-        help_text=_("Identifier of the job, also used as job id in QGIS-Server-Light."),
+        help_text=_("Identifier of the job, also used as job id in Flytower."),
     )
     created_by = models.ForeignKey(
         User,
@@ -56,11 +56,11 @@ class Job(models.Model):
     job_parameters = models.JSONField(
         help_text=_("The execute request of the client, what the job was executed with."),
     )
-    qsl_job_parameters = models.JSONField(
+    flytower_job_parameters = models.JSONField(
         null=True,
         blank=True,
         help_text=_(
-            "The execute request as sent to QGIS-Server-Light, with the layers resolved and "
+            "The execute request as sent to Flytower, with the layers resolved and "
             "their credentials redacted. Only for debugging."
         ),
     )
@@ -94,11 +94,11 @@ class Job(models.Model):
         return self.status in (StatusCode.SUCCESSFUL, StatusCode.FAILED, StatusCode.DISMISSED)
 
     def apply_state(self, job_state: JobState | None):
-        """Takes over the state QSL reports for the job. The record is not saved, the
+        """Takes over the state Flytower reports for the job. The record is not saved, the
         caller decides when.
 
         Args:
-            job_state: The state of the job in QSL, `None` if QSL doesn't know the job
+            job_state: The state of the job in Flytower, `None` if Flytower doesn't know the job
                 anymore, which is a failure from the client's point of view.
         """
         self.updated = timezone.now()
@@ -106,7 +106,7 @@ class Job(models.Model):
             self.status = StatusCode.FAILED.value
             self.message = gettext("The job is not known to the process-workers anymore.")
         else:
-            self.status = self.STATUS_CODE_BY_QSL_STATUS[job_state.status].value
+            self.status = self.STATUS_CODE_BY_FLYTOWER_STATUS[job_state.status].value
             self.message = job_state.message
             self.progress = job_state.progress
             if job_state.result is not None:
@@ -117,7 +117,7 @@ class Job(models.Model):
 
     def dismiss(self):
         """Marks the job as dismissed and drops its results, a dismissed job is not meant
-        to be used anymore, whether it was still running or not. Stopping it in QSL and
+        to be used anymore, whether it was still running or not. Stopping it in Flytower and
         removing its outputs is up to the caller. The record is not saved, the caller
         decides when.
         """
@@ -161,16 +161,16 @@ class Job(models.Model):
 
     @property
     def layer_titles(self) -> dict[str, str]:
-        """The titles of the process inputs as they were resolved for QSL.
+        """The titles of the process inputs as they were resolved for Flytower.
 
         Returns:
-            The title by process input id, empty if the request never reached QSL.
+            The title by process input id, empty if the request never reached Flytower.
         """
-        if self.qsl_job_parameters is None:
+        if self.flytower_job_parameters is None:
             return {}
         return {
             value["id"]: value["name"]
-            for execute_input in self.qsl_job_parameters["inputs"]
+            for execute_input in self.flytower_job_parameters["inputs"]
             for value in execute_input["value"]
             if isinstance(value, dict)
         }

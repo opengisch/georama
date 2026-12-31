@@ -15,12 +15,12 @@ from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
+from flytower.interface.exporter.extract import Range, Relation, ValueMap
 from guardian.core import ObjectPermissionChecker
 from pygeoapi import l10n
 from pygeoapi.api import API, APIRequest, apply_gzip
 from pygeoapi.openapi import get_oas
 from pygeoapi.util import to_json
-from qgis_server_light.interface.exporter.extract import Range, Relation, ValueMap
 
 from georama.features.apps import FeaturesConfig
 from georama.features.config_server import ServerConfig
@@ -62,7 +62,7 @@ def get_collection_schema_with_geometry_format(
     dict encode it again to change the "format" of geometry if exists to the correct
     type.
 
-    The geometry type of QSL is mapped to its GeoJSON type.
+    The geometry type of Flytower is mapped to its GeoJSON type.
     """
     geometry_format = None
     if geometry_type_wkb is not None:
@@ -510,9 +510,9 @@ class PygeoapiServer(View):
         features_properties: list[Field],
     ) -> dict:
         vector = self.get_vector(feature_layer)
-        source = vector.source_to_qsl
+        source = vector.source_to_flytower
 
-        crs = vector.crs_to_qsl
+        crs = vector.crs_to_flytower
         available_crs_list = self.get_available_crs_list(crs)
 
         # TODO: make this configurable
@@ -540,7 +540,7 @@ class PygeoapiServer(View):
             "editable": editable,
             "crs": available_crs_list,
             "storage_crs": crs.ogc_uri if crs is not None else self.CRS84_URI,
-            # OGR sources have no key in the QSL export, the OGR provider needs the name of
+            # OGR sources have no key in the Flytower export, the OGR provider needs the name of
             # the identifier column anyway
             "id_field": vector.primary_key_field_name or "fid",
             "layer": (
@@ -563,9 +563,9 @@ class PygeoapiServer(View):
         features_properties: list[Field],
     ) -> dict:
         vector = self.get_vector(feature_layer)
-        source = vector.source_to_qsl
+        source = vector.source_to_flytower
 
-        crs = vector.crs_to_qsl
+        crs = vector.crs_to_flytower
         available_crs_list = self.get_available_crs_list(crs)
 
         geom_field = source.postgres.geometry_column if vector.is_spatial else None
@@ -573,7 +573,7 @@ class PygeoapiServer(View):
 
         field_constraints = self.get_field_constraints(feature_layer, features_properties)
 
-        # Layers using a pg_service only carry the service name: QSL does not resolve it
+        # Layers using a pg_service only carry the service name: Flytower does not resolve it
         # at export so that no credentials end up stored in the database. The connection
         # info is therefore resolved by libpq at connection time.
         # None values are dropped by SQLAlchemy/psycopg2, so libpq falls back to the
@@ -628,9 +628,9 @@ class PygeoapiServer(View):
         representations = {}
         for properties in features_properties:
             field: DatasourceField = properties.datasource_field
-            if not field.definition or field.field_definition_qsl.editor_widget is None:
+            if not field.definition or field.field_definition_flytower.editor_widget is None:
                 continue
-            value_map = field.field_definition_qsl.editor_widget.value_map
+            value_map = field.field_definition_flytower.editor_widget.value_map
             if value_map is not None:
                 representations[str(properties.name)] = {
                     entry.key: entry.description for entry in value_map.entries
@@ -930,12 +930,12 @@ class DatasetFieldConstraints:
                 pass
 
         if field.definition:
-            qsl_field = field.field_definition_qsl
-            if qsl_field.is_primary_key and qsl_field.is_generated:
+            flytower_field = field.field_definition_flytower
+            if flytower_field.is_primary_key and flytower_field.is_generated:
                 # generated identifier, the client must not send it
                 schema.pop("required", None)
                 schema["readOnly"] = True
-            widget = qsl_field.editor_widget
+            widget = flytower_field.editor_widget
             if widget is not None and widget.value_map is not None:
                 schema.update(
                     DatasetFieldConstraints.value_map_constraints(

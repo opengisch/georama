@@ -699,7 +699,7 @@ class GeoramaObjPermMixin:
 
 
 class GeoramaPreviewMixin:
-    """This mixin is for viewsets of entities which get a preview rendered through QSL.
+    """This mixin is for viewsets of entities which get a preview rendered through Flytower.
 
     A preview is a nice to have, so a failing rendering must never break the action
     which asked for it. The user is told about it instead.
@@ -718,7 +718,7 @@ class GeoramaPreviewMixin:
             preview: The not yet awaited rendering of the preview.
 
         Returns:
-            The png or `None` if QSL could not render it.
+            The png or `None` if Flytower could not render it.
         """
         try:
             return await preview

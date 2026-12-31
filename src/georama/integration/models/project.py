@@ -10,8 +10,8 @@ from django.db import models
 from django.db.models import QuerySet
 from django.templatetags.static import static
 from django.utils.translation import gettext_lazy as _
-from qgis_server_light.interface.common import BBox
-from qgis_server_light.interface.exporter.extract import Config
+from flytower.interface.common import BBox
+from flytower.interface.exporter.extract import Config
 from xsdata.formats.dataclass.parsers import DictDecoder
 from xsdata.formats.dataclass.parsers.config import ParserConfig
 
@@ -52,7 +52,7 @@ class Project(models.Model):
         blank=True,
         help_text=_(
             "The JSON config representation of the QGIS Project which was created by "
-            "the QGIS-Server-Light exporter"
+            "the Flytower exporter"
         ),
         verbose_name=_("configuration"),
     )
@@ -118,8 +118,9 @@ class Project(models.Model):
         return QgisProject(path=Path(self.path), organisation=self.organisation_folder)
 
     @property
-    def qsl_job_layers_and_extent(self) -> tuple[list, BBox]:
-        """Convert datasources to QSL job layers in render order and collect their WGS84 extent.
+    def flytower_job_layers_and_extent(self) -> tuple[list, BBox]:
+        """Convert datasources to Flytower job layers in render order and collect their WGS84
+        extent.
 
         This uses the project's tree structure to determine the correct render order,
         same as themes do. Returns layers and their combined WGS84 extent
@@ -147,7 +148,7 @@ class Project(models.Model):
                         ds_qs = self.datasources.filter(qgis_layer_id=dataset.id)
                         try:
                             datasource = ds_qs.get()
-                            layers.append(datasource.to_qsl_job_layer())
+                            layers.append(datasource.to_flytower_job_layer())
                             # Collect extent from non-background layers
                             if not dataset.is_background:
                                 extent_wgs84 = datasource.bbox_wgs84
@@ -173,10 +174,10 @@ class Project(models.Model):
         """
         from asgiref.sync import sync_to_async
 
-        from georama.core.qsl_utils import render_image
+        from georama.core.flytower_utils import render_image
 
         # Get layers and their combined WGS84 extent
-        layers, bbox = await sync_to_async(lambda: self.qsl_job_layers_and_extent)()
+        layers, bbox = await sync_to_async(lambda: self.flytower_job_layers_and_extent)()
 
         if not layers:
             logging.warning(f"No datasources found for project {self.name}")

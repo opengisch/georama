@@ -1,7 +1,7 @@
 import logging
 from decimal import Decimal
 
-from qgis_server_light.interface.common import BBox
+from flytower.interface.common import BBox
 from xsdata.formats.dataclass.parsers import DictDecoder
 from xsdata.formats.dataclass.serializers import JsonSerializer, XmlSerializer
 from xsdata.formats.dataclass.serializers.config import SerializerConfig
@@ -91,7 +91,7 @@ class WfsGetMetadata(OgcOperation):
                     rs_identifier=RsIdentifier(
                         code=CharacterStringPropertyType(
                             localised_character_string=LocalisedCharacterString(
-                                value=layer.datasource.crs_to_qsl.auth_id
+                                value=layer.datasource.crs_to_flytower.auth_id
                             )
                         ),
                         code_space=CharacterStringPropertyType(
